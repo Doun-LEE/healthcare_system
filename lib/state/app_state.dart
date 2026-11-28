@@ -1369,7 +1369,7 @@ class AppState extends ChangeNotifier {
     target.equipEditedAt = target.equipSignature == equipmentSignature(copies) ? g.editedAt : DateTime.now();
     _equipSig[target.id] = target.equipSignature;
     await _save();
-    unawaited(syncEquipmentPhotos().catchError((_) {}));
+    unawaited(syncEquipmentPhotos(force: true).catchError((_) {}));
     return target;
   }
 
@@ -1396,7 +1396,7 @@ class AppState extends ChangeNotifier {
             ..['hasPhoto'] = mine.containsKey(e.id)
             ..['photoBy'] = mine.containsKey(e.id) ? mine[e.id] : e.photoBy),
       ]);
-    unawaited(syncEquipmentPhotos().catchError((_) {}));
+    unawaited(syncEquipmentPhotos(force: true).catchError((_) {}));
     g.name = src.name;
     g.syncedAt = DateTime.now();
     g.equipEditedAt = src.editedAt;
@@ -1484,7 +1484,7 @@ class AppState extends ChangeNotifier {
             ..['hasPhoto'] = mine.containsKey(e.id)
             ..['photoBy'] = mine.containsKey(e.id) ? mine[e.id] : e.photoBy),
       ]);
-    unawaited(syncEquipmentPhotos().catchError((_) {}));
+    unawaited(syncEquipmentPhotos(force: true).catchError((_) {}));
     g.equipEditedAt = u.remote.editedAt;
     g.syncedAt = DateTime.now();
     _equipSig[g.id] = g.equipSignature;
@@ -1659,10 +1659,15 @@ class AppState extends ChangeNotifier {
   }
 
   bool _photoSyncRunning = false;
+  DateTime? _photoSyncAt;
 
-  /// 사진 맞추기: 내 사진 중 아직 안 올린 건 올리고, 친구가 찍어 올린 사진(이 기기에 없는 것)은 받아 둔다.
-  Future<void> syncEquipmentPhotos() async {
+  /// 사진 맞추기(같은 계정의 다른 기기·친구 모두):
+  /// 이 기기에 있는 내 사진 중 아직 안 올린 건 올리고, 사진은 있다는데 이 기기에 파일이 없으면 찍은 사람 것을 받아 둔다.
+  Future<void> syncEquipmentPhotos({bool force = false}) async {
     if (_photoSyncRunning || !cloudSignedIn || !PhotoCloud.ready) return;
+    final now = DateTime.now();
+    if (!force && _photoSyncAt != null && now.difference(_photoSyncAt!).inMinutes < 2) return;
+    _photoSyncAt = now;
     _photoSyncRunning = true;
     var changed = false;
     try {
@@ -1671,13 +1676,17 @@ class AppState extends ChangeNotifier {
       for (final g in _data.gyms.toList()) {
         for (final e in g.equipment.toList()) {
           if (!seen.add(e.id)) continue;
-          if (e.hasPhoto && e.photoBy == null) {
-            final b = await photos.loadPhoto(e.id);
-            if (b != null && await PhotoCloud.upload(e.id, b)) {
+          if (!e.hasPhoto && e.photoBy == null) continue;
+          final local = await photos.loadPhoto(e.id);
+          if (local != null) {
+            if (e.photoBy == null && await PhotoCloud.upload(e.id, local)) {
               _samePhotoEverywhere(e.id, true, me);
               changed = true;
+            } else if (!e.hasPhoto) {
+              _samePhotoEverywhere(e.id, true, e.photoBy);
+              changed = true;
             }
-          } else if (!e.hasPhoto && e.photoBy != null) {
+          } else if (e.photoBy != null) {
             final b = await PhotoCloud.download(e.photoBy!, e.id);
             if (b != null) {
               await photos.savePhoto(e.id, b);
@@ -3313,6 +3322,7 @@ class AppState extends ChangeNotifier {
     watchChats();
     if (!cloudSignedIn) return;
     unawaited(checkLinkedGyms().catchError((_) {}));
+    unawaited(syncEquipmentPhotos().catchError((_) {}));
     try {
       final all = await CloudSync.instance.readInbox();
       // 운동 바꾸기 제안·답장·컨디션 알림은 따로 처리한다(루틴 동기화와 섞지 않음).
