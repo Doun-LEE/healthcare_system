@@ -184,6 +184,25 @@ class ExerciseThumb extends StatelessWidget {
 }
 
 /// 기구 사진을 크게 보여 주는 창(실제 사용 사진 + 3D + 설명). 기구를 고를 때 뭔지 확인용.
+/// 기구 실물을 구글 이미지 검색으로 보기(사진을 앱에 넣지 않고 브라우저에서 연다).
+Future<void> openImageSearch(String query) => launchUrl(
+      Uri.parse('https://www.google.com/search?tbm=isch&q=${Uri.encodeQueryComponent(query)}'),
+      mode: LaunchMode.externalApplication,
+    );
+
+/// 이미지 검색어: 'OO 브랜드 모델 (English Name)' → 괄호 안 영문이 있으면 브랜드+영문 이름이 더 잘 찾힌다.
+String imageQueryFor(String name) {
+  final m = RegExp(r'^(.*?)\s*\(([^)]+)\)\s*$').firstMatch(name);
+  if (m == null) return name;
+  return '${m.group(1)} ${m.group(2)}';
+}
+
+Widget imageSearchButton(String name) => OutlinedButton.icon(
+      icon: const Icon(Icons.image_search),
+      label: const Text('구글 이미지로 실물 보기'),
+      onPressed: () => openImageSearch(imageQueryFor(name)),
+    );
+
 Future<void> showEquipmentPreview(BuildContext context, EquipmentType type, {String? title}) {
   final info = equipmentInfo(type);
   final hasPhoto = equipmentPhotoUrl(type) != null;
@@ -208,6 +227,10 @@ Future<void> showEquipmentPreview(BuildContext context, EquipmentType type, {Str
             if (info.strengths.isNotEmpty)
               Text(info.strengths.join(' · '), style: text.bodySmall),
             if (hasPhoto) Text('사진: Free Exercise DB(퍼블릭 도메인) 예시', style: text.labelSmall),
+            if (title != null && title != type.label) ...[
+              const SizedBox(height: 8),
+              Align(alignment: Alignment.centerLeft, child: imageSearchButton(title)),
+            ],
             const SizedBox(height: 8),
             Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.pop(c), child: const Text('닫기'))),
           ]),

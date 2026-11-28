@@ -173,6 +173,7 @@ class _EquipmentLookSectionState extends State<EquipmentLookSection> {
           icon: const Icon(Icons.photo_library_outlined),
           label: const Text('앨범에서'),
         ),
+        if (eq.customName != null || brand != null) imageSearchButton(eq.customName ?? '${brand!.name} ${eq.type.label}'),
         if (eq.hasPhoto)
           TextButton.icon(
             onPressed: _busy ? null : () => state.setEquipmentPhoto(widget.gymId, widget.equipmentId, null),
