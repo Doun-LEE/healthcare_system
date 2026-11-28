@@ -314,6 +314,45 @@ class LiftEntry {
       );
 }
 
+/// 내 고정 세트: 운동일마다 늘 하는 운동 묶음(순서는 루틴 구역에 맞춰 넣는다).
+/// [replaceGroup]이면 그 날 같은 부위의 자동 운동은 빼고 이 세트로 대신한다.
+class FixedSet {
+  FixedSet({required this.id, required this.name, List<String>? exerciseIds, Set<int>? weekdays, this.replaceGroup = true, this.on = true})
+      : exerciseIds = exerciseIds ?? [],
+        weekdays = weekdays ?? {};
+  final String id;
+  String name;
+  List<String> exerciseIds;
+
+  /// 1(월)~7(일). 비어 있으면 매 운동일.
+  Set<int> weekdays;
+  bool replaceGroup;
+  bool on;
+
+  bool activeOn(DateTime d) => on && exerciseIds.isNotEmpty && (weekdays.isEmpty || weekdays.contains(d.weekday));
+
+  /// 내용이 바뀌었는지 비교용(바뀌면 앞으로의 루틴에 다시 넣는다).
+  String get signature => '${[...exerciseIds]..sort()}|$replaceGroup';
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'ex': exerciseIds,
+        if (weekdays.isNotEmpty) 'wd': weekdays.toList()..sort(),
+        if (!replaceGroup) 'keep': true,
+        if (!on) 'off': true,
+      };
+
+  factory FixedSet.fromJson(Map<String, dynamic> j) => FixedSet(
+        id: j['id'] as String,
+        name: (j['name'] as String?) ?? '내 세트',
+        exerciseIds: [for (final e in (j['ex'] as List?) ?? const []) e as String],
+        weekdays: {for (final w in (j['wd'] as List?) ?? const []) (w as num).toInt()},
+        replaceGroup: !((j['keep'] as bool?) ?? false),
+        on: !((j['off'] as bool?) ?? false),
+      );
+}
+
 class UserProfile {
   UserProfile({
     required this.id,
@@ -339,6 +378,7 @@ class UserProfile {
     this.workoutHour = 19,
     this.awakenFrom,
     this.awakenTo,
+    List<FixedSet>? fixedSets,
     this.deloadFrom,
     this.deloadTo,
     this.deloadSnooze,
@@ -368,7 +408,8 @@ class UserProfile {
     Set<InjuryArea>? injuries,
     Set<InjuryArea>? cautions,
     this.theme = 'basic',
-  })  : plateauReset = plateauReset ?? {},
+  })  : fixedSets = fixedSets ?? [],
+        plateauReset = plateauReset ?? {},
         drinks = drinks ?? [],
         birthYear = birthYear ?? (DateTime.now().year - age),
         bodyLog = bodyLog ?? [],
@@ -465,6 +506,9 @@ class UserProfile {
   /// 운동별 '낮춰서 다시 쌓기' 한 날(정체기 판정은 그 뒤 기록만).
   Map<String, DateTime> plateauReset;
 
+  /// 내 고정 세트: 운동일마다(또는 고른 요일) 늘 넣는 운동 묶음(예: 내 복근 루틴).
+  List<FixedSet> fixedSets;
+
   /// AI 호출 횟수('yyyy-MM-dd|coach' → 횟수). 하루 한도 계산용, 오래된 날짜는 정리한다.
   final Map<String, int> aiUsage;
 
@@ -552,6 +596,7 @@ class UserProfile {
         if (deloadFrom != null) 'dlFrom': dateKey(deloadFrom!),
         if (deloadTo != null) 'dlTo': dateKey(deloadTo!),
         if (deloadSnooze != null) 'dlSnooze': dateKey(deloadSnooze!),
+        if (fixedSets.isNotEmpty) 'fSets': [for (final f in fixedSets) f.toJson()],
         if (plateauReset.isNotEmpty) 'plReset': {for (final e in plateauReset.entries) e.key: dateKey(e.value)},
         if (aiUsage.isNotEmpty) 'aiUsage': aiUsage,
         'warmupMode': warmupMode,
@@ -608,6 +653,7 @@ class UserProfile {
         deloadFrom: j['dlFrom'] == null ? null : DateTime.tryParse(j['dlFrom'] as String),
         deloadTo: j['dlTo'] == null ? null : DateTime.tryParse(j['dlTo'] as String),
         deloadSnooze: j['dlSnooze'] == null ? null : DateTime.tryParse(j['dlSnooze'] as String),
+        fixedSets: [for (final f in (j['fSets'] as List?) ?? const []) if (f is Map) FixedSet.fromJson(f.cast<String, dynamic>())],
         plateauReset: {
           for (final e in ((j['plReset'] as Map?) ?? const {}).entries)
             if (DateTime.tryParse(e.value as String) != null) e.key as String: DateTime.parse(e.value as String),
@@ -1214,6 +1260,9 @@ class PlannedExercise {
   /// 좌우 독립 머신에서 한쪽씩 하기(횟수는 좌우 각각).
   bool oneSide;
 
+  /// 내 고정 세트에서 넣은 운동이면 그 세트 id.
+  String? fromSet;
+
   /// 유산소 세부 기록(거리·페이스·심박·케이던스 등). 워치·앱 기록 사진에서 읽어 온다.
   CardioStats? cardio;
 
@@ -1237,6 +1286,7 @@ class PlannedExercise {
         if (oneSide) 'oneSide': true,
         if (cardio != null && !cardio!.isEmpty) 'cardio': cardio!.toJson(),
         if (machine != null) 'machine': machine,
+        if (fromSet != null) 'fromSet': fromSet,
       };
 
   factory PlannedExercise.fromJson(Map<String, dynamic> j) => PlannedExercise(
@@ -1255,7 +1305,7 @@ class PlannedExercise {
         oneSide: (j['oneSide'] as bool?) ?? false,
         cardio: j['cardio'] is Map ? CardioStats.fromJson((j['cardio'] as Map).cast<String, dynamic>()) : null,
         machine: j['machine'] as String?,
-      );
+      )..fromSet = j['fromSet'] as String?;
 
   /// 같은 운동을 몇 가지만 바꾼 복사본.
   PlannedExercise copyWith({bool? personal, bool? skipMine, List<SetEntry>? sets, String? note, EquipmentType? equipmentType, bool clearMachine = false}) => PlannedExercise(
@@ -1272,7 +1322,7 @@ class PlannedExercise {
         oneSide: oneSide,
         cardio: cardio,
         machine: clearMachine ? null : machine,
-      );
+      )..fromSet = fromSet;
 }
 
 enum DayKind { workout, rest }
@@ -1301,6 +1351,7 @@ class DayPlan {
     this.gymConfirmed = false,
     this.alcVolume = 1.0,
     this.alcLoad = 1.0,
+    Map<String, String>? setsApplied,
     this.skipped = false,
     this.venueOwner,
     this.venueGymId,
@@ -1312,6 +1363,7 @@ class DayPlan {
     List<GroupMember>? members,
     Map<String, Map<String, double>>? memberWeights,
   })  : exercises = exercises ?? [],
+        setsApplied = setsApplied ?? {},
         partnerWeights = partnerWeights ?? {},
         members = members ?? [],
         memberWeights = memberWeights ?? {},
@@ -1409,6 +1461,9 @@ class DayPlan {
   double alcVolume;
   double alcLoad;
 
+  /// 이 루틴에 넣어 둔 고정 세트(세트 id → 넣을 때 내용). 같으면 다시 안 넣는다(그 날 직접 뺀 건 그대로).
+  Map<String, String> setsApplied;
+
   /// 운동일이었지만 쉬기로 한 날(또는 안 하고 지나간 날). 계획한 부위는 남겨두고 '휴식'으로 표시한다.
   bool skipped;
 
@@ -1460,6 +1515,7 @@ class DayPlan {
         if (gymConfirmed) 'gymOk': true,
         if (alcVolume != 1.0) 'alcV': alcVolume,
         if (alcLoad != 1.0) 'alcL': alcLoad,
+        if (setsApplied.isNotEmpty) 'setsA': setsApplied,
         if (skipped) 'skipped': true,
         if (venueOwner != null) 'venueOwner': venueOwner,
         if (venueGymId != null) 'venueGymId': venueGymId,
@@ -1511,6 +1567,7 @@ class DayPlan {
         gymConfirmed: (j['gymOk'] as bool?) ?? false,
         alcVolume: (j['alcV'] as num?)?.toDouble() ?? 1.0,
         alcLoad: (j['alcL'] as num?)?.toDouble() ?? 1.0,
+        setsApplied: {for (final e in ((j['setsA'] as Map?) ?? const {}).entries) e.key as String: e.value as String},
         skipped: (j['skipped'] as bool?) ?? false,
         venueOwner: j['venueOwner'] as String?,
         venueGymId: j['venueGymId'] as String?,

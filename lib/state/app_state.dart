@@ -607,6 +607,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _save() async {
     _awakenCatchUp();
+    _applyFixedSets();
     _syncAllAlcohol();
     _data.updatedAt = DateTime.now();
     if (cloudSignedIn) _data.unsynced = true;
@@ -3638,6 +3639,100 @@ class AppState extends ChangeNotifier {
     final u = currentUser;
     if (u == null) return;
     u.workoutHour = h.clamp(0, 23);
+    await _save();
+  }
+
+  // ── 내 고정 세트 ──
+
+  /// 고정 세트 운동이 맡는 부위(유산소 운동은 유산소).
+  static Set<MuscleGroup> fixedSetGroups(FixedSet f) => {
+        for (final id in f.exerciseIds)
+          if (exerciseById(id) case final ex?) ex.loadType == LoadType.cardio ? MuscleGroup.cardio : ex.group,
+      };
+
+  /// 오늘~2주 뒤 아직 시작 안 한 운동일에 고정 세트를 넣는다(이미 같은 내용으로 넣었으면 그대로 둬서, 그 날 직접 뺀 건 다시 안 넣음).
+  /// 세트를 끄거나 지우면 넣어 둔 운동을 뺀다.
+  void _applyFixedSets() {
+    final u = currentUser;
+    if (u == null) return;
+    final to = today.add(const Duration(days: 14));
+    final byId = {for (final f in u.fixedSets) f.id: f};
+    for (final p in _data.plans) {
+      if (p.userId != u.id || p.date.isBefore(today) || p.date.isAfter(to)) continue;
+      if (p.isFinished || p.isStarted || p.exercises.any((e) => e.anyCompleted)) continue;
+      final keepAll = awakeningOn(p.date); // 각성모드: 빼지 않고 더하기만
+      // 꺼지거나 지운 세트: 넣어 둔 운동 빼기
+      for (final id in p.setsApplied.keys.toList()) {
+        final f = byId[id];
+        if (f != null && f.activeOn(p.date) && !p.isRest && !p.skipped) continue;
+        if (!keepAll) p.exercises.removeWhere((e) => e.fromSet == id);
+        p.setsApplied.remove(id);
+      }
+      if (p.isRest || p.skipped) continue;
+      var changed = false;
+      for (final f in u.fixedSets) {
+        if (!f.activeOn(p.date) || p.setsApplied[f.id] == f.signature) continue;
+        final partner = p.partnerName != null;
+        if (!keepAll) p.exercises.removeWhere((e) => e.fromSet == f.id);
+        // 같은 부위 자동 운동은 내 세트로 대신(직접 넣거나 고정한 건 남김). 파트너 날은 같이 하는 루틴이라 안 건드림.
+        if (f.replaceGroup && !partner && !keepAll) {
+          final gs = fixedSetGroups(f);
+          p.exercises.removeWhere((e) {
+            if (e.warmup || e.pinned || e.fromSet != null || e.anyCompleted || (e.note ?? '').startsWith('직접 추가')) return false;
+            final ex = exerciseById(e.exerciseId);
+            if (ex == null) return false;
+            final g = ex.loadType == LoadType.cardio ? MuscleGroup.cardio : e.effectiveGroup;
+            return gs.contains(g);
+          });
+        }
+        final have = {for (final e in p.exercises) if (!e.warmup) e.exerciseId};
+        for (final id in f.exerciseIds) {
+          final ex = exerciseById(id);
+          if (ex == null || have.contains(id)) continue;
+          final base = _planSingle(ex, u, p);
+          p.exercises.add(PlannedExercise(
+            exerciseId: base.exerciseId,
+            equipmentType: base.equipmentType,
+            restSeconds: base.restSeconds,
+            sets: base.sets,
+            note: '내 고정 세트 · ${f.name}',
+            personal: partner,
+            machine: base.machine,
+          )..fromSet = f.id);
+        }
+        p.setsApplied[f.id] = f.signature;
+        changed = true;
+      }
+      if (changed) {
+        final sorted = SessionGenerator.sortSections(p.exercises, u.sectionOrder);
+        p.exercises
+          ..clear()
+          ..addAll(sorted);
+        p.estimatedMinutes = SessionGenerator.estimateMinutes(p.exercises);
+      }
+    }
+  }
+
+  Future<void> saveFixedSet(FixedSet f) async {
+    final u = currentUser;
+    if (u == null) return;
+    final i = u.fixedSets.indexWhere((x) => x.id == f.id);
+    if (i < 0) {
+      u.fixedSets.add(f);
+    } else {
+      u.fixedSets[i] = f;
+    }
+    // 내용이 바뀌었을 수 있으니 앞으로의 루틴에 다시 넣게 한다.
+    for (final p in myPlans) {
+      if (p.setsApplied.containsKey(f.id)) p.setsApplied[f.id] = '';
+    }
+    await _save();
+  }
+
+  Future<void> deleteFixedSet(String id) async {
+    final u = currentUser;
+    if (u == null) return;
+    u.fixedSets.removeWhere((x) => x.id == id);
     await _save();
   }
 
