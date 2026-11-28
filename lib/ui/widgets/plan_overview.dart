@@ -7,6 +7,7 @@ import '../../data/catalog.dart';
 import '../../engine/plan_overview.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
+import 'fixed_sets.dart';
 
 /// 오른쪽에서 끌어 여는 '한눈에 보기': 운동마다 몇 세트인지, 순서 바꾸기,
 /// 부위별 운동 수(숫자를 바꾸면 그 부위 운동을 골라 추가·빼기), 세부 부위(윗가슴·광배·하복부…).
@@ -51,6 +52,15 @@ class PlanOverviewDrawer extends StatelessWidget {
           Text('부위별 운동 수', style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
           Text(canEdit ? '+ 누르면 그 부위 운동을 골라 넣고, 세부 부위를 누르면 그 부위 운동을 넣어요.' : '부위·세부 부위별로 몇 개 하는지',
               style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+          if (canEdit)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => showFixedSetPicker(context, plan),
+                icon: const Text('📌'),
+                label: const Text('내 세트 불러오기'),
+              ),
+            ),
           _WarmupRow(plan: plan, canEdit: canEdit, toast: toast),
           for (final g in overviewGroups)
             if (canEdit || tally[g]!.exercises > 0) _GroupRow(tally: tally[g]!, canEdit: canEdit, onAdd: add, onRemove: remove),

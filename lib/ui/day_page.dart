@@ -8,6 +8,7 @@ import 'copy_routine.dart';
 import 'day_plan_view.dart';
 import 'widgets/ai_coach_sheet.dart';
 import 'widgets/drink_sheet.dart';
+import 'widgets/fixed_sets.dart';
 import 'widgets/partner_widgets.dart';
 import 'widgets/place.dart';
 import 'widgets/plan_overview.dart';
@@ -221,12 +222,30 @@ class _PlanCompositionState extends State<PlanComposition> {
                 Expanded(child: Text(t.group.label, style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold))),
                 Text(t.amount, style: text.titleSmall?.copyWith(color: cs.primary, fontWeight: FontWeight.bold)),
               ]),
+              if (!plan.isFinished)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                    onPressed: () => showFixedSetPicker(context, plan, group: t.group),
+                    child: Text(_setLabel(state, plan, t.group)),
+                  ),
+                ),
               if (t.subs.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(t.subText, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                 ),
             ]),
+          ),
+        ),
+      if (!plan.isFinished)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => showFixedSetPicker(context, plan),
+            icon: const Text('📌'),
+            label: const Text('다른 부위 내 세트 불러오기'),
           ),
         ),
       const SizedBox(height: 12),
@@ -247,4 +266,13 @@ class _PlanCompositionState extends State<PlanComposition> {
       ]),
     ]);
   }
+}
+
+/// 부위 카드 버튼 글자: 그 날 불러온 세트가 있으면 이름, 없으면 '📌 내 세트'.
+String _setLabel(AppState state, DayPlan plan, MuscleGroup g) {
+  final on = [
+    for (final f in state.currentUser?.fixedSets ?? const <FixedSet>[])
+      if (state.fixedSetOnDay(f, plan.date) && AppState.fixedSetGroups(f).contains(g)) f.name,
+  ];
+  return on.isEmpty ? '📌 내 세트' : '📌 ${on.join(', ')}';
 }

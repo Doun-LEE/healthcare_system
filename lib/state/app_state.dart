@@ -3657,33 +3657,50 @@ class AppState extends ChangeNotifier {
     if (u == null) return;
     final to = today.add(const Duration(days: 14));
     final byId = {for (final f in u.fixedSets) f.id: f};
+    bool wants(FixedSet f, DayPlan p) =>
+        f.exerciseIds.isNotEmpty && (f.activeOn(p.date) || (u.daySets[dateKey(p.date)]?.contains(f.id) ?? false));
     for (final p in _data.plans) {
       if (p.userId != u.id || p.date.isBefore(today) || p.date.isAfter(to)) continue;
       if (p.isFinished || p.isStarted || p.exercises.any((e) => e.anyCompleted)) continue;
       final keepAll = awakeningOn(p.date); // 각성모드: 빼지 않고 더하기만
+      var restored = false;
       // 꺼지거나 지운 세트: 넣어 둔 운동 빼기
       for (final id in p.setsApplied.keys.toList()) {
         final f = byId[id];
-        if (f != null && f.activeOn(p.date) && !p.isRest && !p.skipped) continue;
-        if (!keepAll) p.exercises.removeWhere((e) => e.fromSet == id);
+        if (f != null && wants(f, p) && !p.isRest && !p.skipped) continue;
+        if (!keepAll) {
+          p.exercises.removeWhere((e) => e.fromSet == id);
+          // 대신 뺐던 자동 운동은 되돌린다.
+          final have = {for (final e in p.exercises) e.exerciseId};
+          for (final j in p.setsRemoved[id] ?? const <Map<String, dynamic>>[]) {
+            final back = PlannedExercise.fromJson(j);
+            if (!have.contains(back.exerciseId)) p.exercises.add(back);
+          }
+          restored = true;
+        }
         p.setsApplied.remove(id);
+        p.setsRemoved.remove(id);
       }
       if (p.isRest || p.skipped) continue;
       var changed = false;
       for (final f in u.fixedSets) {
-        if (!f.activeOn(p.date) || p.setsApplied[f.id] == f.signature) continue;
+        if (!wants(f, p) || p.setsApplied[f.id] == f.signature) continue;
         final partner = p.partnerName != null;
         if (!keepAll) p.exercises.removeWhere((e) => e.fromSet == f.id);
         // 같은 부위 자동 운동은 내 세트로 대신(직접 넣거나 고정한 건 남김). 파트너 날은 같이 하는 루틴이라 안 건드림.
         if (f.replaceGroup && !partner && !keepAll) {
           final gs = fixedSetGroups(f);
+          final removed = p.setsRemoved.putIfAbsent(f.id, () => []);
           p.exercises.removeWhere((e) {
             if (e.warmup || e.pinned || e.fromSet != null || e.anyCompleted || (e.note ?? '').startsWith('직접 추가')) return false;
             final ex = exerciseById(e.exerciseId);
             if (ex == null) return false;
             final g = ex.loadType == LoadType.cardio ? MuscleGroup.cardio : e.effectiveGroup;
-            return gs.contains(g);
+            if (!gs.contains(g)) return false;
+            removed.add(e.toJson());
+            return true;
           });
+          if (removed.isEmpty) p.setsRemoved.remove(f.id);
         }
         final have = {for (final e in p.exercises) if (!e.warmup) e.exerciseId};
         for (final id in f.exerciseIds) {
@@ -3703,7 +3720,7 @@ class AppState extends ChangeNotifier {
         p.setsApplied[f.id] = f.signature;
         changed = true;
       }
-      if (changed) {
+      if (changed || restored) {
         final sorted = SessionGenerator.sortSections(p.exercises, u.sectionOrder);
         p.exercises
           ..clear()
@@ -3733,6 +3750,31 @@ class AppState extends ChangeNotifier {
     final u = currentUser;
     if (u == null) return;
     u.fixedSets.removeWhere((x) => x.id == id);
+    for (final l in u.daySets.values) {
+      l.remove(id);
+    }
+    await _save();
+  }
+
+  /// 그 날 이 세트를 불러왔는지(자동 포함).
+  bool fixedSetOnDay(FixedSet f, DateTime date) =>
+      f.activeOn(date) || (currentUser?.daySets[dateKey(date)]?.contains(f.id) ?? false);
+
+  /// 그 날만 고정 세트 불러오기/빼기.
+  Future<void> toggleFixedSetOnDay(FixedSet f, DateTime date) async {
+    final u = currentUser;
+    if (u == null) return;
+    final key = dateKey(date);
+    final list = u.daySets.putIfAbsent(key, () => []);
+    if (list.contains(f.id)) {
+      list.remove(f.id);
+    } else {
+      list.add(f.id);
+    }
+    if (list.isEmpty) u.daySets.remove(key);
+    // 지난 날짜 기록은 정리
+    final cut = dateKey(today.subtract(const Duration(days: 30)));
+    u.daySets.removeWhere((k, _) => k.compareTo(cut) < 0);
     await _save();
   }
 
