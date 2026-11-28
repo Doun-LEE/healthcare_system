@@ -121,6 +121,8 @@ const Map<String, (String, String)> exercisePhotos = {
   'plank_knee_elbow': ('Mountain_Climbers/0.jpg', 'Mountain_Climbers/1.jpg'),
   'nordic_curl': ('Natural_Glute_Ham_Raise/0.jpg', 'Natural_Glute_Ham_Raise/1.jpg'),
   'ohp': ('Standing_Military_Press/0.jpg', 'Standing_Military_Press/1.jpg'),
+  'smith_ohp': ('Smith_Machine_Overhead_Shoulder_Press/0.jpg', 'Smith_Machine_Overhead_Shoulder_Press/1.jpg'),
+  'single_leg_rdl': ('Kettlebell_One-Legged_Deadlift/0.jpg', 'Kettlebell_One-Legged_Deadlift/1.jpg'),
   'outdoor_bike': ('Bicycling/0.jpg', 'Bicycling/1.jpg'),
   'overhead_tri': ('Cable_Rope_Overhead_Triceps_Extension/0.jpg', 'Cable_Rope_Overhead_Triceps_Extension/1.jpg'),
   'pallof_press': ('Pallof_Press/0.jpg', 'Pallof_Press/1.jpg'),

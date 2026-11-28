@@ -1023,6 +1023,13 @@ const List<Exercise> exerciseCatalog = [
     description: '루마니안보다 무릎을 더 펴고 햄스트링을 길게 늘린다. 무게는 가볍게.',
   ),
   Exercise(
+    id: 'single_leg_rdl', name: '원레그 데드리프트', group: MuscleGroup.legs,
+    emphasis: ['햄스트링', '둔근(중둔근)', '균형·발목 안정'], equipment: [EquipmentType.dumbbell, EquipmentType.kettlebell],
+    loadType: LoadType.dumbbell, refLift: RefLift.deadlift, ratio: 0.2,
+    compound: true, unilateral: true, repRange: [8, 12], priority: 2,
+    description: '한 다리로 서서 반대쪽 다리를 뒤로 뻗으며 상체를 숙이는 싱글 레그 루마니안. 좌우 각각. 숫자는 덤벨(케틀벨) 하나 무게.',
+  ),
+  Exercise(
     id: 'db_stiff_deadlift', name: '덤벨 스티프 레그 데드리프트', group: MuscleGroup.legs,
     emphasis: ['햄스트링', '둔근', '등 하부'], equipment: [EquipmentType.dumbbell],
     loadType: LoadType.dumbbell, refLift: RefLift.deadlift, ratio: 0.25,
@@ -1084,6 +1091,13 @@ const List<Exercise> exerciseCatalog = [
     emphasis: ['전면 어깨', '측면 어깨', '삼두'], equipment: [EquipmentType.barbell, EquipmentType.squatRack, EquipmentType.smithMachine],
     loadType: LoadType.barbell, refLift: RefLift.ohp, ratio: 1.0,
     compound: true, repRange: [6, 10], priority: 3,
+  ),
+  Exercise(
+    id: 'smith_ohp', name: '스미스머신 숄더프레스', group: MuscleGroup.shoulder,
+    emphasis: ['전면 어깨', '측면 어깨', '삼두'], equipment: [EquipmentType.smithMachine],
+    loadType: LoadType.barbell, refLift: RefLift.ohp, ratio: 0.9,
+    compound: true, repRange: [8, 12], priority: 2,
+    description: '앉거나 서서 스미스 바를 머리 위로(밀리터리 프레스). 궤도가 고정돼 혼자서도 무겁게. 숫자는 바 무게 빼고 원판만.',
   ),
   Exercise(
     id: 'db_shoulder_press', name: '덤벨 숄더프레스', group: MuscleGroup.shoulder,
@@ -2293,7 +2307,7 @@ const Map<String, CardioLevelSpec> cardioLevels = {
 const Map<InjuryArea, Set<String>> injuryExclusions = {
   InjuryArea.lowerBack: {
     'deadlift', 'trap_deadlift', 'rack_pull', 'bb_row', 'tbar_row', 'landmine_row', 'rdl',
-    'bb_stiff_deadlift', 'db_stiff_deadlift',
+    'bb_stiff_deadlift', 'db_stiff_deadlift', 'single_leg_rdl',
     'bb_squat', 'front_squat', 'ssb_squat', 'back_ext', 'back_ext_m', 'ghr', 'reverse_hyper',
     'kb_swing', 'sled_drag', 'decline_situp', 'ghd_situp', 'russian_twist',
   },
@@ -2303,7 +2317,7 @@ const Map<InjuryArea, Set<String>> injuryExclusions = {
     'stairs', 'curved_sprint', 'treadmill_run', 'sled_push',
   },
   InjuryArea.shoulder: {
-    'ohp', 'db_shoulder_press', 'shoulder_press_m', 'shoulder_press_pl', 'viking_press', 'fixed_bb_press',
+    'ohp', 'smith_ohp', 'db_shoulder_press', 'shoulder_press_m', 'shoulder_press_pl', 'viking_press', 'fixed_bb_press',
     'upright_row', 'dips', 'tri_dips', 'assisted_dip', 'dip_m', 'bb_bench', 'decline_bb',
     'behind_neck', 'pullup', 'lat_pulldown', 'overhead_tri', 'ski_erg', 'battle_rope', 'versa',
   },
@@ -2406,11 +2420,11 @@ const _families = <String, List<String>>{
   'flat_press': ['bb_bench', 'db_bench', 'chest_press_m', 'hammer_chest', 'lying_chest_press_m', 'smith_bench'],
   'incline_press': ['incline_bb', 'incline_db', 'incline_press_m', 'lying_incline_press_m', 'smith_incline'],
   'decline_press': ['decline_bb', 'decline_db', 'decline_press_m'],
-  'hinge': ['deadlift', 'rack_pull', 'rdl', 'bb_stiff_deadlift', 'db_stiff_deadlift', 'trap_deadlift', 'sumo_deadlift', 'good_morning'],
+  'hinge': ['deadlift', 'rack_pull', 'rdl', 'bb_stiff_deadlift', 'db_stiff_deadlift', 'single_leg_rdl', 'trap_deadlift', 'sumo_deadlift', 'good_morning'],
   'squat': ['bb_squat', 'front_squat', 'hack_squat', 'ssb_squat', 'pendulum_squat', 'v_squat', 'belt_squat', 'reverse_hack', 'landmine_squat', 'goblet_squat', 'smith_squat'],
   'leg_press': ['leg_press', 'h_leg_press', 'single_leg_press'],
   'seated_row': ['seated_row', 'seated_row_m'],
-  'overhead_press': ['ohp', 'db_shoulder_press', 'shoulder_press_m', 'shoulder_press_pl', 'viking_press', 'fixed_bb_press', 'arnold_press', 'kb_press', 'landmine_press'],
+  'overhead_press': ['ohp', 'smith_ohp', 'db_shoulder_press', 'shoulder_press_m', 'shoulder_press_pl', 'viking_press', 'fixed_bb_press', 'arnold_press', 'kb_press', 'landmine_press'],
 };
 
 final Map<String, String> _familyOf = {
@@ -2498,6 +2512,9 @@ const Map<String, List<String>> exerciseAliases = {
   'bb_stiff_deadlift': ['스티프', '스티프 데드', 'SLDL', 'stiff'],
   'db_stiff_deadlift': ['스티프', '스티프 데드', 'SLDL', 'stiff'],
   'deadlift': ['데드', '컨벤', 'deadlift'],
+  'single_leg_rdl': ['원레그 데드', '원 레그 데드', '외발 데드', '싱글 레그 데드', '싱글레그 RDL', 'single leg deadlift', 'SLRDL'],
+  'smith_ohp': ['밀리터리 프레스', '밀프', '스미스 숄더프레스', '스미스 오버헤드', 'smith shoulder press', 'military press'],
+  'ohp': ['밀리터리 프레스', 'OHP', 'military press'],
   'reverse_pec_deck': ['리버스 플라이', '리어 델트', '후면 어깨'],
   'rear_delt_fly': ['리버스 플라이', '후면 어깨'],
 };
