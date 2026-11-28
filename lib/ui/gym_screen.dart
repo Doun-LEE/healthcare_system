@@ -480,6 +480,33 @@ Future<CustomEquipment?> customEquipmentDialog(BuildContext context, {String ini
   final picked = <EquipmentType>[];
   var query = '';
   var mech = LoadMechanism.pin;
+  var mechTouched = false;
+  // 이름으로 기구 종류 추천: 단어마다 종류 이름·별칭과 맞춰 본다(브랜드 이름 같은 건 안 맞으니 자연히 빠짐).
+  List<EquipmentType> suggest(String name) {
+    final words = name.split(RegExp(r'[\s/·,()]+')).map(searchFold).where((w) => w.length >= 2).toList();
+    final full = searchFold(name);
+    final scored = <EquipmentType, int>{};
+    for (final i in equipmentCatalog) {
+      if (i.type == EquipmentType.bodyweight) continue;
+      var sc = 0;
+      if (full.contains(searchFold(i.type.label.split('(').first))) sc += 3;
+      for (final w in words) {
+        if (i.type.matches(w)) sc++;
+      }
+      if (sc > 0) scored[i.type] = sc;
+    }
+    final out = scored.keys.toList()..sort((a, b) => scored[b]! - scored[a]!);
+    return out.take(4).toList();
+  }
+
+  LoadMechanism? guessMech(String name) {
+    final n = searchFold(name);
+    if (RegExp('플레이트|원판|plate|레버리지|leverage|토쳐|torture|해머|hammer').hasMatch(n)) return LoadMechanism.plate;
+    if (RegExp('바벨|barbell|덤벨|dumbbell|벤치|bench|랙|rack').hasMatch(n)) return LoadMechanism.free;
+    return null;
+  }
+
+  if (initialName.isNotEmpty) mech = guessMech(initialName) ?? mech;
   return showDialog<CustomEquipment>(
     context: context,
     builder: (c) => StatefulBuilder(builder: (c, setState) {
@@ -494,8 +521,24 @@ Future<CustomEquipment?> customEquipmentDialog(BuildContext context, {String ini
             TextField(
               controller: nameCtrl,
               decoration: const InputDecoration(labelText: '기구 이름 (예: 디랙스 레그 익스텐션/컬)'),
-              onChanged: (_) => setState(() {}),
+              onChanged: (v) => setState(() {
+                if (!mechTouched) mech = guessMech(v) ?? mech;
+              }),
             ),
+            if (suggest(nameCtrl.text).where((t) => !picked.contains(t)).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text('이거예요?', style: text.labelMedium),
+                  for (final t in suggest(nameCtrl.text).where((t) => !picked.contains(t)))
+                    ActionChip(
+                      avatar: const Icon(Icons.add, size: 16),
+                      label: Text(t.label),
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => setState(() => picked.add(t)),
+                    ),
+                ]),
+              ),
             const SizedBox(height: 8),
             SegmentedButton<LoadMechanism>(
               segments: const [
@@ -505,7 +548,10 @@ Future<CustomEquipment?> customEquipmentDialog(BuildContext context, {String ini
               ],
               selected: {mech},
               showSelectedIcon: false,
-              onSelectionChanged: (s) => setState(() => mech = s.first),
+              onSelectionChanged: (s) => setState(() {
+                mech = s.first;
+                mechTouched = true;
+              }),
             ),
             const SizedBox(height: 8),
             Text('이 기구로 할 수 있는 운동 종류 (여러 개 = 복합 머신)', style: text.labelLarge),
