@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../engine/plan_overview.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
+import 'official_gyms_screen.dart';
 import 'copy_routine.dart';
 import 'day_plan_view.dart';
 import 'widgets/ai_coach_sheet.dart';
@@ -207,6 +208,11 @@ class _PlanCompositionState extends State<PlanComposition> {
                         if (mounted) setState(() => _busy = false);
                       },
                     ),
+                  ActionChip(
+                    avatar: const Icon(Icons.verified_outlined, size: 16),
+                    label: const Text('다른 곳 · 공식 헬스장 찾기'),
+                    onPressed: () => OfficialGymsScreen.open(context),
+                  ),
                 ]),
             ]),
           ),

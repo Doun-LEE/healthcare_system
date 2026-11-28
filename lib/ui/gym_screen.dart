@@ -1,3 +1,4 @@
+import 'official_gyms_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -60,8 +61,11 @@ class GymScreen extends StatelessWidget {
           PopupMenuButton<String>(
             onSelected: (v) => _gymMenu(context, state, v),
             itemBuilder: (_) => [
+              const PopupMenuItem(value: 'official', child: Text('✅ 공식 헬스장 찾기')),
               const PopupMenuItem(value: 'add', child: Text('헬스장 추가')),
               const PopupMenuItem(value: 'import', child: Text('친구 헬스장 가져오기')),
+              if (gym != null && state.isAdmin)
+                PopupMenuItem(value: 'publish', child: Text(gym.officialId == null ? '관리자 · 공식 헬스장으로 등록' : '관리자 · 공식 헬스장 갱신')),
               if (gym != null && state.cloudSignedIn) const PopupMenuItem(value: 'resync', child: Text('친구 데이터로 동기화')),
               if (gym != null && state.cloudSignedIn) const PopupMenuItem(value: 'restore', child: Text('백업에서 기구 되살리기')),
               if (gym != null && gym.equipment.isNotEmpty)
@@ -90,9 +94,15 @@ class GymScreen extends StatelessWidget {
                   Text('등록된 헬스장이 없어요', style: text.titleLarge),
                   const SizedBox(height: 8),
                   FilledButton.icon(
+                    onPressed: () => OfficialGymsScreen.open(context),
+                    icon: const Icon(Icons.verified_outlined),
+                    label: const Text('공식 헬스장 찾기'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
                     onPressed: () => _gymMenu(context, state, 'add'),
                     icon: const Icon(Icons.add),
-                    label: const Text('헬스장 추가'),
+                    label: const Text('직접 추가'),
                   ),
                 ],
               ),
@@ -117,7 +127,10 @@ class GymScreen extends StatelessWidget {
                     ),
                   ),
                 )
-              : _EquipmentList(gym: gym),
+              : Column(children: [
+                  OfficialGymBanner(gym: gym),
+                  Expanded(child: _EquipmentList(gym: gym)),
+                ]),
     );
   }
 
@@ -246,6 +259,10 @@ class GymScreen extends StatelessWidget {
   Future<void> _gymMenu(BuildContext context, AppState state, String v) async {
     final gym = state.activeGym;
     switch (v) {
+      case 'official':
+        await OfficialGymsScreen.open(context);
+      case 'publish':
+        if (gym != null) await publishOfficialDialog(context, gym);
       case 'editEquip':
         _equipEditing.value = true;
       case 'add':

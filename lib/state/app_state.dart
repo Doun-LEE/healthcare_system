@@ -28,6 +28,7 @@ import '../services/chat.dart';
 import '../services/cloud_sync.dart';
 import '../services/partner.dart';
 import '../services/photo_cloud.dart';
+import '../models/official_gym.dart';
 import '../services/record_code.dart';
 import '../services/routine_share.dart';
 import '../services/supa_rows.dart';
@@ -1532,6 +1533,128 @@ class AppState extends ChangeNotifier {
   /// 관리자(겹치는 헬스장 데이터를 정리할 사람). 계정 이메일로 판단한다.
   static const adminEmail = 'ehdnsdlfkrh@gmail.com';
   bool get isAdmin => cloudSignedIn && (CloudSync.instance.email?.toLowerCase() == adminEmail);
+
+  // ── 공식(관리자 인증) 헬스장 ──
+
+  List<OfficialGym> officialGyms = const [];
+  DateTime? _officialAt;
+  String? officialError;
+
+  /// 공식 헬스장 목록 받기(10분에 한 번, [force]면 바로).
+  Future<void> loadOfficialGyms({bool force = false}) async {
+    if (!cloudSignedIn) return;
+    final now = DateTime.now();
+    if (!force && _officialAt != null && now.difference(_officialAt!).inMinutes < 10) return;
+    try {
+      final rows = await CloudSync.instance.listOfficialGyms();
+      officialGyms = [for (final r in rows) OfficialGym.fromJson(r)]..sort((a, b) => a.name.compareTo(b.name));
+      officialError = null;
+      _officialAt = now;
+    } catch (e) {
+      officialError = '$e';
+    }
+    notifyListeners();
+  }
+
+  OfficialGym? officialOf(Gym g) => g.officialId == null ? null : officialGyms.where((o) => o.id == g.officialId).firstOrNull;
+
+  /// 내 헬스장 기구가 공식 데이터와 같으면 인증.
+  bool isVerifiedGym(Gym g) {
+    final o = officialOf(g);
+    return o != null && o.equipSignature == g.equipSignature;
+  }
+
+  /// 공식 데이터가 내 헬스장보다 새로 바뀌었으면 그 공식 헬스장.
+  OfficialGym? officialUpdateFor(Gym g) {
+    final o = officialOf(g);
+    if (o == null || o.equipSignature == g.equipSignature) return null;
+    final at = o.updatedAt;
+    if (at == null || (g.officialAt != null && !at.isAfter(g.officialAt!))) return null;
+    return o;
+  }
+
+  /// 관리자: 내 헬스장을 공식 헬스장으로 등록·갱신(기구 목록은 지금 그대로 인증).
+  Future<String?> publishOfficialGym(Gym g, {required String name, required String region, required String address, double? lat, double? lng}) async {
+    if (!isAdmin) return '관리자 계정만 할 수 있어요.';
+    final now = DateTime.now();
+    final o = OfficialGym(
+      id: g.officialId ?? 'og${now.millisecondsSinceEpoch}',
+      name: name,
+      region: region,
+      address: address,
+      lat: lat,
+      lng: lng,
+      equipment: [for (final e in g.equipment) GymEquipment.fromJson(e.toJson())],
+      verifiedAt: now,
+      updatedAt: now,
+    );
+    try {
+      await CloudSync.instance.saveOfficialGym(o.toJson());
+    } catch (e) {
+      return '저장하지 못했어요: $e';
+    }
+    g.officialId = o.id;
+    g.officialAt = now;
+    await _save();
+    await loadOfficialGyms(force: true);
+    return null;
+  }
+
+  Future<void> unpublishOfficialGym(Gym g) async {
+    if (!isAdmin || g.officialId == null) return;
+    try {
+      await CloudSync.instance.deleteOfficialGym(g.officialId!);
+    } catch (_) {}
+    g.officialId = null;
+    g.officialAt = null;
+    await _save();
+    await loadOfficialGyms(force: true);
+  }
+
+  /// 공식 헬스장을 내 헬스장으로 추가(이미 있으면 그걸). 기구 id가 같아 사진도 같이 받는다.
+  Future<Gym> addOfficialGym(OfficialGym o, {bool makeActive = true}) async {
+    final have = _data.gyms.where((g) => g.officialId == o.id).firstOrNull;
+    if (have != null) {
+      if (makeActive) currentUser?.activeGymId = have.id;
+      await _save();
+      return have;
+    }
+    final g = Gym(
+      id: newId(),
+      name: o.name,
+      equipment: [for (final e in o.equipment) GymEquipment.fromJson(e.toJson()..['hasPhoto'] = false)],
+      officialId: o.id,
+      officialAt: o.updatedAt,
+    );
+    g.equipEditedAt = o.updatedAt;
+    _data.gyms.add(g);
+    if (makeActive || currentUser?.activeGymId == null) currentUser?.activeGymId = g.id;
+    _equipSig[g.id] = g.equipSignature;
+    await _save();
+    unawaited(syncEquipmentPhotos(force: true).catchError((_) {}));
+    return g;
+  }
+
+  /// 공식 데이터로 내 헬스장 기구 맞추기(같은 기구의 내 사진은 유지). 지금 상태는 먼저 백업.
+  Future<void> applyOfficialUpdate(Gym g) async {
+    final o = officialOf(g);
+    if (o == null) return;
+    await _backupBefore('공식 헬스장 업데이트 전 자동 저장');
+    final mine = {for (final e in g.equipment) if (e.hasPhoto) e.id: e.photoBy};
+    g.equipment
+      ..clear()
+      ..addAll([
+        for (final e in o.equipment)
+          GymEquipment.fromJson(e.toJson()
+            ..['hasPhoto'] = mine.containsKey(e.id)
+            ..['photoBy'] = mine.containsKey(e.id) ? mine[e.id] : e.photoBy),
+      ]);
+    g.officialAt = o.updatedAt;
+    g.equipEditedAt = o.updatedAt;
+    _equipSig[g.id] = g.equipSignature;
+    await _save();
+    unawaited(syncEquipmentPhotos(force: true).catchError((_) {}));
+  }
 
   /// 같은 이름의 헬스장을 가진 사람들(나 + 친구들)을 묶는다. 관리자 정리 화면용.
   Future<List<SharedGymGroup>> sharedGymGroups() async {
@@ -3324,6 +3447,7 @@ class AppState extends ChangeNotifier {
     if (!cloudSignedIn) return;
     unawaited(checkLinkedGyms().catchError((_) {}));
     unawaited(syncEquipmentPhotos().catchError((_) {}));
+    unawaited(loadOfficialGyms().catchError((_) {}));
     try {
       final all = await CloudSync.instance.readInbox();
       // 운동 바꾸기 제안·답장·컨디션 알림은 따로 처리한다(루틴 동기화와 섞지 않음).

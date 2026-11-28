@@ -48,6 +48,11 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow write: if request.auth != null && request.auth.token.email == 'ehdnsdlfkrh@gmail.com';
     }
+    // 공식(관리자 인증) 헬스장: 로그인한 누구나 읽고, 관리자 계정만 쓴다.
+    match /officialGyms/{id} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.token.email == 'ehdnsdlfkrh@gmail.com';
+    }
     // 앱 오류 보고: 자기 uid로 만들기만, 아무도 못 읽음(콘솔에서만 본다).
     match /errors/{id} {
       allow read, update, delete: if false;

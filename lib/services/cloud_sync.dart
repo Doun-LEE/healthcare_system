@@ -364,6 +364,18 @@ class CloudSync {
     });
   }
 
+  // ───────── 공식 헬스장(관리자 인증) ─────────
+
+  Future<List<Map<String, dynamic>>> listOfficialGyms() async {
+    final snap = await _db.collection('officialGyms').get().timeout(const Duration(seconds: 15));
+    return [for (final d in snap.docs) d.data()];
+  }
+
+  Future<void> saveOfficialGym(Map<String, dynamic> data) =>
+      _db.doc('officialGyms/${data['id']}').set(data).timeout(const Duration(seconds: 20));
+
+  Future<void> deleteOfficialGym(String id) => _db.doc('officialGyms/$id').delete().timeout(const Duration(seconds: 15));
+
   // ───────── 공유 헬스장(관리자가 대표 데이터를 지정) ─────────
 
   /// 이름 키 → {owner, ownerName, gymId, name}

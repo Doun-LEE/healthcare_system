@@ -1043,7 +1043,7 @@ String equipmentSignature(List<GymEquipment> list) {
 
 class Gym {
   Gym({required this.id, required this.name, List<GymEquipment>? equipment, this.sharedFrom, this.sharedGymId, this.sharedName, this.syncedAt,
-      this.equipEditedAt, Map<String, DateTime>? syncDeclined})
+      this.equipEditedAt, Map<String, DateTime>? syncDeclined, this.officialId, this.officialAt})
       : equipment = equipment ?? [],
         syncDeclined = syncDeclined ?? {};
 
@@ -1058,6 +1058,10 @@ class Gym {
   DateTime? syncedAt;
 
   bool get isShared => sharedFrom != null && sharedGymId != null;
+
+  /// 공식(관리자 인증) 헬스장에서 가져왔거나 공식으로 등록한 경우 그 id, 받아온 공식 데이터 시각.
+  String? officialId;
+  DateTime? officialAt;
 
   /// 기구 내용(이름·무게 설정 등)이 실제로 바뀐 시각. 연결된 친구 헬스장과 누가 더 최근에 고쳤는지 비교한다.
   DateTime? equipEditedAt;
@@ -1081,6 +1085,8 @@ class Gym {
         if (syncedAt != null) 'syncedAt': syncedAt!.toIso8601String(),
         if (equipEditedAt != null) 'equipEditedAt': equipEditedAt!.toIso8601String(),
         if (syncDeclined.isNotEmpty) 'syncDeclined': {for (final e in syncDeclined.entries) e.key: e.value.toIso8601String()},
+        if (officialId != null) 'officialId': officialId,
+        if (officialAt != null) 'officialAt': officialAt!.toIso8601String(),
       };
 
   factory Gym.fromJson(Map<String, dynamic> j) => Gym(
@@ -1098,6 +1104,8 @@ class Gym {
           for (final e in ((j['syncDeclined'] as Map?) ?? const {}).entries)
             if (DateTime.tryParse('${e.value}') != null) '${e.key}': DateTime.parse('${e.value}'),
         },
+        officialId: j['officialId'] as String?,
+        officialAt: j['officialAt'] == null ? null : DateTime.tryParse(j['officialAt'] as String),
       );
 
   /// 보유 기구 + 그 기구가 대신할 수 있는 기구(하프랙→스쿼트랙, 펑셔널 트레이너→케이블 등).
