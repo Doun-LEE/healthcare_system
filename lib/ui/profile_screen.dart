@@ -36,7 +36,11 @@ class ProfileScreen extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final est = LoadEstimator(u);
 
-    return Scaffold(
+    Widget tab(List<Widget> children) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: children);
+
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
       appBar: AppBar(
         title: Text(state.myHandle == null ? u.name : '${u.name}  ·  ${state.myHandle}'),
         actions: [
@@ -46,10 +50,10 @@ class ProfileScreen extends StatelessWidget {
             onPressed: state.logout,
           ),
         ],
+        bottom: const TabBar(tabs: [Tab(text: '내 정보'), Tab(text: '루틴'), Tab(text: '앱 설정')]),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [
+      body: TabBarView(children: [
+       tab([
           if (state.myRank case final r?)
             Card(
               child: Padding(
@@ -98,8 +102,6 @@ class ProfileScreen extends StatelessWidget {
             ),
             BodyRecordsCard(user: u),
             LiftRecordsCard(user: u),
-            const FixedSetsCard(),
-            const AwakenCard(),
             SwitchListTile(
               value: u.showBodyInfo,
               contentPadding: EdgeInsets.zero,
@@ -126,7 +128,12 @@ class ProfileScreen extends StatelessWidget {
                 selected: {u.level},
                 onSelectionChanged: (s) => _edit(state, (p) => p.level = s.first),
               ),
-            const SizedBox(height: 14),
+          ]),
+
+       ]),
+       // ── 루틴 ──
+       tab([
+          _Section(title: '목표 · 부상 · 무게 기준', children: [
             Text('운동 목표', style: text.labelLarge),
             SegmentedButton<TrainingGoal>(
               segments: TrainingGoal.values.map((g) => ButtonSegment(value: g, label: SegLabel(g.label))).toList(),
@@ -179,7 +186,9 @@ class ProfileScreen extends StatelessWidget {
               label: const Text('스펙 변경을 미래 루틴에 반영'),
             ),
           ]),
-
+          const FixedSetsCard(),
+          const AwakenCard(),
+          const SizedBox(height: 8),
           // 루틴 설정
           _Section(title: '루틴 설정', children: [
             Text('분할', style: text.labelLarge),
@@ -394,6 +403,9 @@ class ProfileScreen extends StatelessWidget {
               ),
           ]),
 
+       ]),
+       // ── 앱 설정 ──
+       tab([
           // 앱 디자인
           _Section(title: '앱 디자인', children: [
             Text('고르면 바로 바뀌고, 이 계정으로 로그인한 다른 기기에도 똑같이 적용돼요. 색·모양과 함께 인사말·완료 문구·오늘의 한마디 말투도 바뀌어요. 라이트/다크는 기기 설정을 따라요.',
@@ -482,7 +494,8 @@ class ProfileScreen extends StatelessWidget {
               },
             ),
           ]),
-        ],
+       ]),
+      ]),
       ),
     );
   }
