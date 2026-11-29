@@ -6,9 +6,7 @@ import 'package:provider/provider.dart';
 import '../data/catalog.dart';
 import '../services/partner.dart';
 import '../state/app_state.dart';
-import 'calendar_screen.dart';
 import 'gym_screen.dart';
-import 'home_screen.dart';
 import 'profile_screen.dart';
 import 'stats_screen.dart';
 import 'today_screen.dart';
@@ -21,7 +19,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
-  int _index = 2; // 홈이 가운데
+  int _index = 0; // 오늘(운동)이 첫 화면
   Timer? _inboxTimer;
   bool _askingSwap = false;
 
@@ -88,20 +86,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   void _go(int i) {
     setState(() => _index = i);
-    if (i == 0 || i == 2) _refresh();
+    if (i == 0) _refresh();
   }
 
   @override
   Widget build(BuildContext context) {
     final pages = [
       const TodayScreen(),
-      const CalendarScreen(),
-      HomeScreen(onGoToTab: _go),
       const StatsScreen(),
       const GymScreen(),
       const ProfileScreen(),
     ];
-    // 홈 배지: 파트너 요청·루틴 제안 + 안 읽은 채팅
+    // 오늘 탭 배지: 파트너 요청·루틴 제안 + 안 읽은 채팅
     final inboxCount = context.select<AppState, int>((s) => s.inbox.length + s.unreadTotal);
     final swaps = context.select<AppState, int>((s) => s.swapProposals.length);
     if (swaps > 0 && !_askingSwap) WidgetsBinding.instance.addPostFrameCallback((_) => _askSwap());
@@ -112,12 +108,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         onDestinationSelected: _go,
         destinations: [
-          const NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today), label: '오늘'),
-          const NavigationDestination(icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: '달력'),
           NavigationDestination(
-            icon: Badge(isLabelVisible: inboxCount > 0, label: Text('$inboxCount'), child: const Icon(Icons.home_outlined)),
-            selectedIcon: Badge(isLabelVisible: inboxCount > 0, label: Text('$inboxCount'), child: const Icon(Icons.home)),
-            label: '홈',
+            icon: Badge(isLabelVisible: inboxCount > 0, label: Text('$inboxCount'), child: const Icon(Icons.today_outlined)),
+            selectedIcon: Badge(isLabelVisible: inboxCount > 0, label: Text('$inboxCount'), child: const Icon(Icons.today)),
+            label: '오늘',
           ),
           const NavigationDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights), label: '기록'),
           const NavigationDestination(icon: Icon(Icons.fitness_center_outlined), selectedIcon: Icon(Icons.fitness_center), label: '헬스장'),

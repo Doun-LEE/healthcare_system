@@ -9,6 +9,9 @@ import 'day_plan_view.dart';
 import 'widgets/ai_coach_sheet.dart';
 import 'widgets/partner_widgets.dart';
 import 'widgets/plan_overview.dart';
+import 'friends_screen.dart';
+import 'widgets/gym_update_banner.dart';
+import 'widgets/week_strip.dart';
 
 class TodayScreen extends StatelessWidget {
   const TodayScreen({super.key});
@@ -34,62 +37,35 @@ class TodayScreen extends StatelessWidget {
               icon: const Icon(Icons.auto_awesome),
               onPressed: () => showAiCoach(context, now),
             ),
-          if (plan == null || !plan.isFinished)
-            IconButton(
-              tooltip: '파트너와 운동',
-              icon: Icon(plan?.partnerName != null ? Icons.group : Icons.group_outlined),
-              onPressed: () => showPartnerPicker(context, now),
-            ),
-          if (plan == null || !plan.isFinished)
-            IconButton(
-              tooltip: '지난 내 루틴 그대로 가져오기',
-              icon: const Icon(Icons.history),
-              onPressed: () => copyPastRoutineDialog(context, now),
-            ),
           IconButton(
-            tooltip: '루틴 불러오기 (공유 코드)',
-            icon: const Icon(Icons.download_outlined),
-            onPressed: () => importRoutineDialog(context, now),
-          ),
-          if (plan != null && !plan.isFinished)
-            IconButton(
-              tooltip: '오늘 루틴 다시 생성',
-              icon: const Icon(Icons.refresh),
-              onPressed: () async {
-                if (state.isStarted(plan)) {
-                  if (await confirmRebuildIfStarted(context, plan)) await state.regenerateDay(now);
-                  return;
-                }
-                final partner = plan.partnerName;
-                final ok = await showDialog<bool>(
-                  context: context,
-                  builder: (c) => AlertDialog(
-                    title: Text(partner == null ? '오늘 루틴을 다시 만들까요?' : '$partner 님과 함께 할 루틴을 다시 만들까요?'),
-                    content: Text(partner == null
-                        ? '현재 보유 기구와 최근 이력을 반영해 새로 뽑습니다. 체크한 세트는 사라집니다.'
-                        : '같은 장소에서 $partner 님의 기록·컨디션·선호까지 반영해 새로 뽑고, $partner 님 앱에도 보내요. 체크한 세트는 사라집니다.'),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('취소')),
-                      FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('다시 생성')),
-                    ],
-                  ),
-                );
-                if (ok != true || !context.mounted) return;
-                final messenger = ScaffoldMessenger.of(context);
-                if (partner != null) messenger.showSnackBar(SnackBar(content: Text('$partner 님과 함께 할 루틴을 다시 만드는 중…')));
-                await state.regenerateDay(now);
-                if (partner != null) {
-                  messenger.hideCurrentSnackBar();
-                  messenger.showSnackBar(SnackBar(content: Text(state.lastRegenMessage ?? '다시 만들었어요.')));
-                }
-              },
+            tooltip: '친구 · 채팅',
+            icon: Badge(
+              isLabelVisible: state.unreadTotal + state.inbox.length > 0,
+              label: Text('${state.unreadTotal + state.inbox.length}'),
+              child: const Icon(Icons.people_outline),
             ),
+            onPressed: () => FriendsScreen.open(context),
+          ),
+          PopupMenuButton<String>(
+            tooltip: '더 보기',
+            onSelected: (v) => _menu(context, state, v, plan),
+            itemBuilder: (_) => [
+              if (plan == null || !plan.isFinished)
+                PopupMenuItem(value: 'partner', child: Text(plan?.partnerName != null ? '파트너와 운동 (${plan!.partnerName})' : '파트너와 운동')),
+              if (plan == null || !plan.isFinished) const PopupMenuItem(value: 'copy', child: Text('지난 내 루틴 그대로 가져오기')),
+              const PopupMenuItem(value: 'import', child: Text('친구 루틴 불러오기 (공유 코드)')),
+              if (plan != null && !plan.isFinished) const PopupMenuItem(value: 'regen', child: Text('오늘 루틴 다시 생성')),
+              const PopupMenuItem(value: 'calendar', child: Text('달력 전체 보기')),
+            ],
+          ),
         ],
       ),
       body: Column(
         children: [
-          ThemedQuoteBanner(date: now, plan: plan),
+          const WeekStrip(),
           const InboxBanner(),
+          const GymUpdateBanner(),
+          ThemedQuoteBanner(date: now, plan: plan),
           Expanded(
             child: plan == null
                 ? _Empty(user: user)
@@ -100,6 +76,49 @@ class TodayScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+Future<void> _menu(BuildContext context, AppState state, String v, DayPlan? plan) async {
+  final now = state.today;
+  switch (v) {
+    case 'partner':
+      await showPartnerPicker(context, now);
+    case 'copy':
+      await copyPastRoutineDialog(context, now);
+    case 'import':
+      await importRoutineDialog(context, now);
+    case 'calendar':
+      await WeekStrip.openCalendar(context);
+    case 'regen':
+      if (plan == null) return;
+      if (state.isStarted(plan)) {
+        if (await confirmRebuildIfStarted(context, plan)) await state.regenerateDay(now);
+        return;
+      }
+      if (!context.mounted) return;
+      final partner = plan.partnerName;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(partner == null ? '오늘 루틴을 다시 만들까요?' : '$partner 님과 함께 할 루틴을 다시 만들까요?'),
+          content: Text(partner == null
+              ? '현재 보유 기구와 최근 이력을 반영해 새로 뽑습니다. 체크한 세트는 사라집니다.'
+              : '같은 장소에서 $partner 님의 기록·컨디션·선호까지 반영해 새로 뽑고, $partner 님 앱에도 보내요. 체크한 세트는 사라집니다.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('취소')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('다시 생성')),
+          ],
+        ),
+      );
+      if (ok != true || !context.mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      if (partner != null) messenger.showSnackBar(SnackBar(content: Text('$partner 님과 함께 할 루틴을 다시 만드는 중…')));
+      await state.regenerateDay(now);
+      if (partner != null) {
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(SnackBar(content: Text(state.lastRegenMessage ?? '다시 만들었어요.')));
+      }
   }
 }
 
@@ -156,7 +175,7 @@ class _Empty extends StatelessWidget {
               label: const Text('친구 루틴 불러오기'),
             ),
             const SizedBox(height: 8),
-            Text('휴식일을 먼저 정하고 싶다면 달력 탭에서 날짜를 길게 눌러 휴식으로 표시하세요.',
+            Text('휴식일을 먼저 정하고 싶다면 위 ‘달력’에서 날짜를 길게 눌러 휴식으로 표시하세요.',
                 textAlign: TextAlign.center, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
           ],
         ),

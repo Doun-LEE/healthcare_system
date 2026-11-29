@@ -804,11 +804,11 @@ class _WorkoutClockState extends State<_WorkoutClock> {
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(children: [
           Expanded(
-            child: FilledButton.tonalIcon(
+            child: FilledButton.icon(
               onPressed: widget.onStart,
               icon: const Icon(Icons.play_arrow),
               label: Text('운동 시작 (예상 ${p.estimatedMinutes}분)'),
-              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16), textStyle: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
             ),
           ),
           const SizedBox(width: 6),

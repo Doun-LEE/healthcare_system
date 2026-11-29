@@ -16,7 +16,7 @@ class ThemeBackdrop extends StatelessWidget {
 
   /// 사진을 얼마나 덮을지(0~1). 높을수록 사진이 옅다.
   static double veil(AppThemeStyle style, bool dark) => switch (style) {
-        AppThemeStyle.basic => dark ? 0.82 : 0.72,
+        AppThemeStyle.basic => 1.0, // 사진 없이 바탕색만
         AppThemeStyle.cute => dark ? 0.80 : 0.45,
         AppThemeStyle.tough => dark ? 0.62 : 0.78,
         AppThemeStyle.marine => dark ? 0.80 : 0.74,

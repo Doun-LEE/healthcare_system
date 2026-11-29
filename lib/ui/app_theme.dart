@@ -7,7 +7,7 @@ import 'widgets/theme_backdrop.dart';
 /// 사용자가 고르는 앱 디자인. 프로필의 `theme` 문자열(id)로 저장된다.
 /// 색·모양뿐 아니라 말투(인사·완료 문구·명언)도 테마가 정한다.
 enum AppThemeStyle {
-  basic('basic', '기본', '지금 모습 그대로. 차분한 초록.', Icons.circle_outlined),
+  basic('basic', '기본', '깔끔한 흰 바탕 · 차분한 초록 포인트', Icons.circle_outlined),
   cute('cute', '귀여운', '파스텔 핑크 · 동글동글 · 마스코트 헬창애옹 🐱', Icons.favorite_border),
   tough('tough', '상남자', '쇳내·땀내 나는 체육관 · 검정과 불꽃 주황 · 굵은 숫자', Icons.fitness_center),
   marine('marine', '해병대', '빨강·노랑 · 각진 · 악! 기합 가득 · 오도된 말투', Icons.military_tech),
@@ -31,7 +31,7 @@ enum AppThemeStyle {
 
   /// 모든 화면 뒤에 깔리는 세로 배경 사진([ThemeBackdrop]).
   String? get backdrop => switch (this) {
-        AppThemeStyle.basic => 'assets/themes/basic_bg.jpg',
+        AppThemeStyle.basic => null, // 기본은 사진 없이 깔끔하게
         AppThemeStyle.cute => 'assets/themes/cute_bg.jpg',
         AppThemeStyle.tough => 'assets/themes/tough_bg_full.jpg',
         AppThemeStyle.marine => 'assets/themes/marine_bg_full.jpg',
@@ -41,7 +41,7 @@ enum AppThemeStyle {
   /// 배경 사진 출처(라이선스 표시). 잘라내고 색 보정해서 썼다.
   String get photoCredit => switch (this) {
         AppThemeStyle.mono => '',
-        AppThemeStyle.basic => '배경 사진: Margaret Young / Unsplash (Unsplash License), 잘라내고 흐림 처리',
+        AppThemeStyle.basic => '',
         AppThemeStyle.cute => '캐릭터: 헬창애옹·애옹 손그림 원화를 옮겨 그림',
         AppThemeStyle.tough => '배경 사진: Ambitious Studio* | Rick Barrett, Anastase Maragos / Unsplash (Unsplash License), 색 보정',
         AppThemeStyle.marine => '배경 사진: 대한민국 국군 "해병대 교육훈련단 특수수색교육"(2013) / Wikimedia Commons, CC BY-SA 2.0, 잘라내고 색 보정(가공본도 CC BY-SA 2.0) · 캐릭터 원본 사진: Brian Lee / Unsplash (Unsplash License), 채색·합성',
@@ -276,7 +276,16 @@ ThemeData _buildBaseTheme(AppThemeStyle style, Brightness brightness) {
   final ColorScheme scheme;
   switch (style) {
     case AppThemeStyle.basic:
-      scheme = ColorScheme.fromSeed(seedColor: style.seed, brightness: brightness);
+      // 깔끔한 바탕: 거의 흰(다크는 거의 검정) 바탕에 카드는 한 톤 밝게, 포인트만 초록.
+      scheme = ColorScheme.fromSeed(seedColor: style.seed, brightness: brightness).copyWith(
+        surface: dark ? const Color(0xFF111311) : const Color(0xFFF5F6F4),
+        surfaceContainerLowest: dark ? const Color(0xFF0B0C0B) : Colors.white,
+        surfaceContainerLow: dark ? const Color(0xFF1B1E1B) : Colors.white,
+        surfaceContainer: dark ? const Color(0xFF212521) : const Color(0xFFEEF0EC),
+        surfaceContainerHigh: dark ? const Color(0xFF2A2E2A) : const Color(0xFFE6E9E4),
+        surfaceContainerHighest: dark ? const Color(0xFF343934) : const Color(0xFFDDE1DA),
+        surfaceTint: Colors.transparent,
+      );
     case AppThemeStyle.cute:
       scheme = ColorScheme.fromSeed(
         seedColor: style.seed,
@@ -492,7 +501,14 @@ ThemeData _buildBaseTheme(AppThemeStyle style, Brightness brightness) {
 
   switch (style) {
     case AppThemeStyle.basic:
-      return theme;
+      return theme.copyWith(
+        scaffoldBackgroundColor: scheme.surface,
+        appBarTheme: AppBarTheme(backgroundColor: scheme.surface, foregroundColor: scheme.onSurface, surfaceTintColor: Colors.transparent),
+        cardTheme: theme.cardTheme.copyWith(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(r), side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5))),
+        ),
+        navigationBarTheme: NavigationBarThemeData(backgroundColor: scheme.surfaceContainerLow, surfaceTintColor: Colors.transparent),
+      );
 
     case AppThemeStyle.mono:
       final line = BorderSide(color: scheme.outlineVariant);

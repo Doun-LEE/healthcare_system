@@ -91,27 +91,32 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return Scaffold(
       appBar: AppBar(
         // 제목을 누르면 연·월을 직접 고른다(멀리 있는 달로 바로 이동).
-        title: InkWell(
-          onTap: () => _pickMonth(context),
-          borderRadius: BorderRadius.circular(8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text('${_month.year}년 ${_month.month}월'),
-              const SizedBox(width: 4),
-              const Icon(Icons.arrow_drop_down, size: 22),
-            ]),
-          ),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.chevron_left),
-          onPressed: () => setState(() => _month = DateTime(_month.year, _month.month - 1)),
-        ),
-        actions: [
+        // 뒤로가기는 왼쪽 기본 버튼, 달 이동은 제목 양옆 화살표. 제목을 누르면 연·월을 직접 고른다.
+        titleSpacing: 0,
+        title: Row(mainAxisSize: MainAxisSize.min, children: [
           IconButton(
+            tooltip: '이전 달',
+            icon: const Icon(Icons.chevron_left),
+            onPressed: () => setState(() => _month = DateTime(_month.year, _month.month - 1)),
+          ),
+          InkWell(
+            onTap: () => _pickMonth(context),
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('${_month.year}년 ${_month.month}월'),
+                const Icon(Icons.arrow_drop_down, size: 22),
+              ]),
+            ),
+          ),
+          IconButton(
+            tooltip: '다음 달',
             icon: const Icon(Icons.chevron_right),
             onPressed: () => setState(() => _month = DateTime(_month.year, _month.month + 1)),
           ),
+        ]),
+        actions: [
           PopupMenuButton<String>(
             icon: const Icon(Icons.auto_awesome),
             tooltip: '루틴 생성',
