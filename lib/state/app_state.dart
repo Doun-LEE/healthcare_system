@@ -104,7 +104,8 @@ class AppState extends ChangeNotifier {
     if (pool.isEmpty) pool = list.where((e) => e.impliedTypes.contains(type)).toList();
     if (pool.isEmpty) return null;
     if (pe?.machine != null) {
-      final picked = pool.where((e) => e.displayName == pe!.machine).firstOrNull;
+      // 고른 기구는 그 역할을 하는 기구(멀티스테이션의 케이블 등)까지 찾는다.
+      final picked = list.where((e) => e.coveredTypes.contains(type) && e.displayName == pe!.machine).firstOrNull;
       if (picked != null) return picked;
     }
     return _ordered(pool).first;
@@ -120,9 +121,13 @@ class AppState extends ChangeNotifier {
   /// 기구 종류 → 그 헬스장의 실제 기구 이름들(대표 순). 같은 종류가 여러 대면 운동마다 기구를 고르고 무게를 따로 기억한다.
   Map<EquipmentType, List<String>> machinesForList(List<GymEquipment> list) {
     final out = <EquipmentType, List<String>>{};
-    for (final t in {for (final e in list) ...e.allTypes}) {
+    // 전용 기구 먼저, 그다음 그 역할도 하는 기구(멀티스테이션 → 케이블·랫풀다운 등).
+    for (final t in {for (final e in list) ...e.coveredTypes}) {
       final names = <String>[];
-      for (final e in _ordered(list.where((e) => e.allTypes.contains(t)).toList())) {
+      for (final e in [
+        ..._ordered(list.where((e) => e.allTypes.contains(t)).toList()),
+        ..._ordered(list.where((e) => !e.allTypes.contains(t) && e.coveredTypes.contains(t)).toList()),
+      ]) {
         if (!names.contains(e.displayName)) names.add(e.displayName);
       }
       out[t] = names;
@@ -606,7 +611,43 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// 워밍업에서 실제로 든 무게(체크한 세트)를 운동별로 기억하고,
+  /// 아직 시작 안 한 오늘·앞날 워밍업도 그 무게로 맞춘다.
+  void _learnWarmups() {
+    final u = currentUser;
+    if (u == null) return;
+    final plans = [...myPlans]..sort((a, b) => a.date.compareTo(b.date));
+    final learned = <String, double>{};
+    for (final p in plans) {
+      for (final e in p.exercises) {
+        if (!e.warmup) continue;
+        final done = [for (final s in e.sets) if (s.completed && s.effectiveWeight > 0) s.effectiveWeight];
+        if (done.isNotEmpty) learned[e.exerciseId] = done.reduce(max);
+      }
+    }
+    var changed = false;
+    for (final e in learned.entries) {
+      if (u.warmupWeights[e.key] != e.value) {
+        u.warmupWeights[e.key] = e.value;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    for (final p in plans) {
+      if (p.date.isBefore(today) || p.isFinished) continue;
+      for (final e in p.exercises) {
+        final w = learned[e.exerciseId];
+        if (!e.warmup || w == null || e.anyCompleted) continue;
+        for (var i = 0; i < e.sets.length; i++) {
+          final s = e.sets[i];
+          if (s.targetWeight > 0 && s.targetWeight != w) e.sets[i] = SetEntry(targetReps: s.targetReps, targetWeight: w, extra: s.extra);
+        }
+      }
+    }
+  }
+
   Future<void> _save() async {
+    _learnWarmups();
     _awakenCatchUp();
     _applyFixedSets();
     _syncAllAlcohol();
@@ -2513,9 +2554,27 @@ class AppState extends ChangeNotifier {
 
   // ───────── 운동 수행 ─────────
 
+  /// 세트 체크로 저절로 시작된 날(이 기기에서 방금). 잘못 눌러 다 풀면 시작도 취소한다.
+  final Map<String, DateTime> _autoStarted = {};
+
   Future<void> toggleSet(DayPlan plan, PlannedExercise ex, int setIndex) async {
     final s = ex.sets[setIndex];
     s.completed = !s.completed;
+    final key = _unstartKey(plan);
+    if (s.completed) {
+      if (plan.startedAt == null) {
+        plan.startedAt = DateTime.now();
+        _autoStarted[key] = plan.startedAt!;
+      }
+    } else if (!plan.exercises.any((e) => e.anyCompleted)) {
+      // 체크를 다 풀었다: 다른 기기·클라우드에 이미 올라간 '체크된' 복사본이 되살아나지 않게 표시.
+      // (체크 때문에 저절로 시작된 거면 시작도 취소)
+      if (plan.startedAt == null || plan.startedAt == _autoStarted[key]) {
+        plan.startedAt = null;
+        _autoStarted.remove(key);
+        _data.deleted[key] = DateTime.now();
+      }
+    }
     await _save();
   }
 

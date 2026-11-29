@@ -331,7 +331,13 @@ class SessionGenerator {
     final base = _plan(ex);
     final w = base.topSet.targetWeight;
     final step = req.stepFor(ex, eq);
-    final light = w > 0 ? max(step, LoadEstimator.roundTo(w * 0.5, step)) : 0.0;
+    // 지난번 워밍업에서 실제로 든 무게가 있으면 그대로, 없으면 작업 중량의 절반.
+    final learned = req.profile.warmupWeights[ex.id];
+    final light = learned != null && learned > 0
+        ? learned
+        : w > 0
+            ? max(step, LoadEstimator.roundTo(w * 0.5, step))
+            : 0.0;
     return PlannedExercise(
       exerciseId: ex.id,
       equipmentType: eq,

@@ -387,6 +387,7 @@ class UserProfile {
     this.deloadTo,
     this.deloadSnooze,
     Map<String, DateTime>? plateauReset,
+    Map<String, double>? warmupWeights,
     Map<String, int>? aiUsage,
     this.warmupMode = 'auto',
     List<String>? warmupIds,
@@ -415,6 +416,7 @@ class UserProfile {
   })  : fixedSets = fixedSets ?? [],
         daySets = daySets ?? {},
         plateauReset = plateauReset ?? {},
+        warmupWeights = warmupWeights ?? {},
         drinks = drinks ?? [],
         birthYear = birthYear ?? (DateTime.now().year - age),
         bodyLog = bodyLog ?? [],
@@ -511,6 +513,9 @@ class UserProfile {
   /// 운동별 '낮춰서 다시 쌓기' 한 날(정체기 판정은 그 뒤 기록만).
   Map<String, DateTime> plateauReset;
 
+  /// 운동별 지난번 워밍업 때 실제로 든 무게. 다음 워밍업은 이 무게로 나온다.
+  Map<String, double> warmupWeights;
+
   /// 내 고정 세트: 불러와 쓰는 운동 묶음(예: 내 복근 루틴). '매 운동일 자동'을 켠 세트는 운동일마다 들어간다.
   List<FixedSet> fixedSets;
 
@@ -606,6 +611,7 @@ class UserProfile {
         if (deloadSnooze != null) 'dlSnooze': dateKey(deloadSnooze!),
         if (fixedSets.isNotEmpty) 'fSets': [for (final f in fixedSets) f.toJson()],
         if (daySets.isNotEmpty) 'dSets': daySets,
+        if (warmupWeights.isNotEmpty) 'wuW': warmupWeights,
         if (plateauReset.isNotEmpty) 'plReset': {for (final e in plateauReset.entries) e.key: dateKey(e.value)},
         if (aiUsage.isNotEmpty) 'aiUsage': aiUsage,
         'warmupMode': warmupMode,
@@ -671,6 +677,7 @@ class UserProfile {
           for (final e in ((j['plReset'] as Map?) ?? const {}).entries)
             if (DateTime.tryParse(e.value as String) != null) e.key as String: DateTime.parse(e.value as String),
         },
+        warmupWeights: {for (final e in ((j['wuW'] as Map?) ?? const {}).entries) if (e.value is num) '${e.key}': (e.value as num).toDouble()},
         aiUsage: {for (final e in ((j['aiUsage'] as Map?) ?? const {}).entries) '${e.key}': (e.value as num).toInt()},
         warmupMode: (j['warmupMode'] as String?) ?? 'auto',
         warmupIds: (j['warmupIds'] as List?)?.cast<String>(),

@@ -1080,8 +1080,15 @@ class _ExerciseCard extends StatelessWidget {
           ]
         : const <String>[];
     // 같은 동작을 다른 도구로(고블릿 스쿼트: 덤벨 ↔ 케틀벨). 시작 전에만.
+    // 그 도구를 주는 기구가 위 기구 목록에 이미 다 있으면(멀티스테이션의 랫풀다운 등) 도구로는 따로 안 보인다.
+    final byType = state.machinesForPlan(plan);
     final types = editable && !pe.anyCompleted && !plan.isFinished && !isCardio
-        ? [for (final t in ex.equipment) if (avail.contains(t)) t]
+        ? [
+            for (final t in ex.equipment)
+              if (avail.contains(t) &&
+                  (t == pe.equipmentType || (byType[t] ?? const <String>[]).isEmpty || !(byType[t]!).every(machines.contains)))
+                t,
+          ]
         : const <EquipmentType>[];
     final pickable = machines.length >= 2 || grips.length >= 2 || types.length >= 2;
 
