@@ -90,7 +90,8 @@ class DayPage extends StatelessWidget {
                 ],
               ),
             )
-          : (isFuture && !plan.isRest && !plan.isFinished && plan.exercises.isNotEmpty) || (!isPast && state.needsGymPick(plan))
+          // 앞날이라도 헬스장이 정해졌으면 운동 목록을 바로 보여 준다(기록 체크는 그날부터).
+          : (isFuture && !plan.isRest && !plan.isFinished && plan.exercises.isNotEmpty && !state.gymDecided(plan)) || (!isPast && state.needsGymPick(plan))
               ? PlanComposition(plan: plan, date: d, pickNow: !isFuture)
               : DayPlanView(plan: plan, editable: !isPast, logging: !isFuture),
     );

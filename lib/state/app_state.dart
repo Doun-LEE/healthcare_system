@@ -382,6 +382,10 @@ class AppState extends ChangeNotifier {
   }
 
   /// 당일에 '오늘 어디서?'를 물어야 하는지: 헬스장이 둘 이상이고, 미리 짠 루틴을 아직 시작 안 했을 때.
+  /// 그 날 운동할 헬스장이 정해졌나(직접 골랐거나, 헬스장이 하나뿐이거나, 남의 헬스장·파트너 운동).
+  bool gymDecided(DayPlan plan) =>
+      plan.gymConfirmed || _data.gyms.length < 2 || plan.atOtherGym || plan.partnerName != null;
+
   bool needsGymPick(DayPlan plan) =>
       _data.gyms.length >= 2 &&
       !plan.gymConfirmed &&
