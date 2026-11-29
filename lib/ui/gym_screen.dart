@@ -44,6 +44,11 @@ class GymScreen extends StatelessWidget {
                 ),
               ),
         actions: [
+          IconButton(
+            tooltip: '공식 헬스장 찾기',
+            icon: const Icon(Icons.travel_explore),
+            onPressed: () => OfficialGymsScreen.open(context),
+          ),
           if (gym != null && gym.equipment.isNotEmpty)
             ValueListenableBuilder<bool>(
               valueListenable: _equipEditing,
@@ -61,7 +66,6 @@ class GymScreen extends StatelessWidget {
           PopupMenuButton<String>(
             onSelected: (v) => _gymMenu(context, state, v),
             itemBuilder: (_) => [
-              const PopupMenuItem(value: 'official', child: Text('✅ 공식 헬스장 찾기')),
               const PopupMenuItem(value: 'add', child: Text('헬스장 추가')),
               const PopupMenuItem(value: 'import', child: Text('친구 헬스장 가져오기')),
               if (gym != null && state.isAdmin)

@@ -1550,10 +1550,26 @@ class AppState extends ChangeNotifier {
       officialGyms = [for (final r in rows) OfficialGym.fromJson(r)]..sort((a, b) => a.name.compareTo(b.name));
       officialError = null;
       _officialAt = now;
+      if (_linkOfficialGyms()) await _save();
     } catch (e) {
       officialError = '$e';
     }
     notifyListeners();
+  }
+
+  /// 공식 연결이 없는 내 헬스장인데 기구 목록이 공식 헬스장과 똑같으면 연결(다른 기기에서 올렸거나 연결이 안 넘어온 경우).
+  bool _linkOfficialGyms() {
+    var changed = false;
+    for (final g in _data.gyms) {
+      if (g.officialId != null || g.equipment.isEmpty) continue;
+      final sig = g.equipSignature;
+      final o = officialGyms.where((o) => o.equipSignature == sig && !_data.gyms.any((x) => x.officialId == o.id)).firstOrNull;
+      if (o == null) continue;
+      g.officialId = o.id;
+      g.officialAt = o.updatedAt;
+      changed = true;
+    }
+    return changed;
   }
 
   OfficialGym? officialOf(Gym g) => g.officialId == null ? null : officialGyms.where((o) => o.id == g.officialId).firstOrNull;
@@ -1577,8 +1593,10 @@ class AppState extends ChangeNotifier {
   Future<String?> publishOfficialGym(Gym g, {required String name, required String region, required String address, double? lat, double? lng}) async {
     if (!isAdmin) return '관리자 계정만 할 수 있어요.';
     final now = DateTime.now();
+    // 같은 이름의 공식 헬스장이 이미 있으면 새로 만들지 않고 그걸 갱신(중복 방지).
+    final same = g.officialId == null ? officialGyms.where((x) => Gym.nameKey(x.name) == Gym.nameKey(name)).firstOrNull : null;
     final o = OfficialGym(
-      id: g.officialId ?? 'og${now.millisecondsSinceEpoch}',
+      id: g.officialId ?? same?.id ?? 'og${now.millisecondsSinceEpoch}',
       name: name,
       region: region,
       address: address,

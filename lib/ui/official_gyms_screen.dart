@@ -307,7 +307,7 @@ Future<void> showOfficialGymSheet(BuildContext context, OfficialGym o) {
 /// 관리자: 지금 헬스장을 공식 헬스장으로 등록·갱신(이름·지역·주소·지도 위치).
 Future<void> publishOfficialDialog(BuildContext context, Gym gym) async {
   final state = context.read<AppState>();
-  final o = state.officialOf(gym);
+  final o = state.officialOf(gym) ?? state.officialGyms.where((x) => Gym.nameKey(x.name) == Gym.nameKey(gym.name)).firstOrNull;
   final name = TextEditingController(text: o?.name ?? gym.name);
   final region = TextEditingController(text: o?.region ?? '');
   final address = TextEditingController(text: o?.address ?? '');
