@@ -2388,6 +2388,23 @@ const _gripGroups = [
   ['seated_row', 'wide_seated_row'],
 ];
 
+/// 프로그 그립(손바닥이 마주 보는 손잡이) 5종. (이름, 랫풀다운일 때 운동, 시티드 로우일 때 운동)
+const frogGrips = <(String, String, String)>[
+  ('프로그 그립 · 짧은 V', 'close_grip_pulldown', 'seated_row'),
+  ('프로그 그립 · 짧은 평평', 'close_grip_pulldown', 'seated_row'),
+  ('프로그 그립 · 중간 평평', 'close_grip_pulldown', 'seated_row'),
+  ('프로그 그립 · 중간 굽은', 'close_grip_pulldown', 'seated_row'),
+  ('프로그 그립 · 와이드', 'lat_pulldown', 'wide_seated_row'),
+];
+
+/// 이 운동에 끼울 수 있는 프로그 그립: (이름, 그 그립일 때 운동 id). 랫풀다운·시티드 로우 계열만.
+List<(String, String)> frogGripsFor(String exerciseId) {
+  final g = gripVariants(exerciseId);
+  if (g.contains('lat_pulldown')) return [for (final f in frogGrips) (f.$1, f.$2)];
+  if (g.contains('seated_row')) return [for (final f in frogGrips) (f.$1, f.$3)];
+  return const [];
+}
+
 /// 이 운동과 손잡이만 다른 운동 id들(자기 포함). 묶음에 없으면 빈 목록.
 List<String> gripVariants(String exerciseId) {
   for (final g in _gripGroups) {

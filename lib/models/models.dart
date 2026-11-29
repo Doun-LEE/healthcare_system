@@ -1295,6 +1295,9 @@ class PlannedExercise {
   /// 내 고정 세트에서 넣은 운동이면 그 세트 id.
   String? fromSet;
 
+  /// 기본 손잡이 대신 고른 손잡이(프로그 그립 등). null이면 운동 기본 손잡이.
+  String? grip;
+
   /// 유산소 세부 기록(거리·페이스·심박·케이던스 등). 워치·앱 기록 사진에서 읽어 온다.
   CardioStats? cardio;
 
@@ -1319,6 +1322,7 @@ class PlannedExercise {
         if (cardio != null && !cardio!.isEmpty) 'cardio': cardio!.toJson(),
         if (machine != null) 'machine': machine,
         if (fromSet != null) 'fromSet': fromSet,
+        if (grip != null) 'grip': grip,
       };
 
   factory PlannedExercise.fromJson(Map<String, dynamic> j) => PlannedExercise(
@@ -1337,7 +1341,9 @@ class PlannedExercise {
         oneSide: (j['oneSide'] as bool?) ?? false,
         cardio: j['cardio'] is Map ? CardioStats.fromJson((j['cardio'] as Map).cast<String, dynamic>()) : null,
         machine: j['machine'] as String?,
-      )..fromSet = j['fromSet'] as String?;
+      )
+        ..fromSet = j['fromSet'] as String?
+        ..grip = j['grip'] as String?;
 
   /// 같은 운동을 몇 가지만 바꾼 복사본.
   PlannedExercise copyWith({bool? personal, bool? skipMine, List<SetEntry>? sets, String? note, EquipmentType? equipmentType, bool clearMachine = false}) => PlannedExercise(
@@ -1354,7 +1360,9 @@ class PlannedExercise {
         oneSide: oneSide,
         cardio: cardio,
         machine: clearMachine ? null : machine,
-      )..fromSet = fromSet;
+      )
+        ..fromSet = fromSet
+        ..grip = grip;
 }
 
 enum DayKind { workout, rest }
@@ -1649,6 +1657,9 @@ class ExerciseProgress {
   /// 마지막으로 이 운동을 한 기구 이름.
   String? lastMachine;
 
+  /// 마지막으로 쓴 손잡이(프로그 그립 등). 다음 처방에도 그 손잡이로.
+  String? lastGrip;
+
   final String exerciseId;
 
   /// 본 세트(가장 무거운 세트) 기준 작업 중량.
@@ -1694,6 +1705,7 @@ class ExerciseProgress {
         if (lastSets.isNotEmpty) 'lastSets': [for (final s in lastSets) s.toJson()],
         if (machineWeights.isNotEmpty) 'machineWeights': machineWeights,
         if (lastMachine != null) 'lastMachine': lastMachine,
+        if (lastGrip != null) 'lastGrip': lastGrip,
       };
 
   factory ExerciseProgress.fromJson(Map<String, dynamic> j) =>
@@ -1712,7 +1724,7 @@ class ExerciseProgress {
         lastSets: [for (final e in (j['lastSets'] as List?) ?? const []) SetRecord.fromJson(Map<String, dynamic>.from(e as Map))],
         machineWeights: {for (final e in ((j['machineWeights'] as Map?) ?? const {}).entries) e.key as String: (e.value as num).toDouble()},
         lastMachine: j['lastMachine'] as String?,
-      );
+      )..lastGrip = j['lastGrip'] as String?;
 }
 
 /// 한 세트의 실제 수행(무게·횟수)과 그때 목표 횟수.

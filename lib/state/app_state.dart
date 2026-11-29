@@ -3166,6 +3166,21 @@ class AppState extends ChangeNotifier {
     return changed;
   }
 
+  /// 손잡이 바꾸기. [exerciseId]가 지금 운동과 다르면 그 운동으로 바꾸고(무게도 그 기록으로), [grip]을 붙인다.
+  Future<void> setGrip(DayPlan plan, PlannedExercise pe, String exerciseId, String? grip) async {
+    var i = plan.exercises.indexOf(pe);
+    if (i < 0) return;
+    if (exerciseId != pe.exerciseId) {
+      final to = exerciseById(exerciseId);
+      if (to == null) return;
+      await swapExercise(plan, pe, to);
+    }
+    if (i >= plan.exercises.length) return;
+    plan.exercises[i].grip = grip;
+    await _save();
+    await resyncPartnerDay(plan);
+  }
+
   /// 그 날 루틴 무게만 다시 맞추기. 바뀐 운동 수.
   Future<int> rebalanceWeights(DayPlan plan) async {
     final n = _rebalance(plan);
@@ -3335,6 +3350,7 @@ class AppState extends ChangeNotifier {
       // 술자리·디로드로 일부러 낮춘 날도 '가벼운 날'로 쳐서 기준 무게를 깎지 않는다.
       final lf = (plan.loadFactor > 0 ? plan.loadFactor : 1.0) * (plan.alcLoad > 0 ? plan.alcLoad : 1.0);
       final r = Progression.apply(pe, cur, now, loadFactor: lf, rpe: rpe);
+      cur.lastGrip = pe.grip;
       msgs.add('${ex.name}: ${r.message}');
       progressed.add(pe.exerciseId);
     }

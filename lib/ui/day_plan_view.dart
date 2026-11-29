@@ -1090,6 +1090,7 @@ class _ExerciseCard extends StatelessWidget {
                 t,
           ]
         : const <EquipmentType>[];
+    final frogs = grips.isEmpty ? const <(String, String)>[] : [for (final f in frogGripsFor(pe.exerciseId)) if (exerciseById(f.$2)?.canDoWith(avail) ?? false) f];
     final pickable = machines.length >= 2 || grips.length >= 2 || types.length >= 2;
 
     return Card(
@@ -1135,13 +1136,13 @@ class _ExerciseCard extends StatelessWidget {
                           Text('나는 이번엔 빼요 · ${plan.partnerName}는 그대로', style: text.bodySmall?.copyWith(color: cs.secondary)),
                         InkWell(
                           // 같은 종류 기구가 여러 대면 눌러서 실제로 쓴 기구를 고른다(기구마다 무게를 따로 기억).
-                          onTap: pickable ? () => _pickMachine(context, state, machines, grips, types) : null,
+                          onTap: pickable ? () => _pickMachine(context, state, machines, grips, types, frogs) : null,
                           child: Row(children: [
                             Icon(isBw ? Icons.accessibility_new : Icons.fitness_center, size: 14, color: cs.primary),
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                [state.equipmentLabelFor(plan, pe.equipmentType, pe: pe), ?gripFor(pe.exerciseId, pe.equipmentType)].join(' · '),
+                                [state.equipmentLabelFor(plan, pe.equipmentType, pe: pe), pe.grip ?? gripFor(pe.exerciseId, pe.equipmentType)].nonNulls.join(' · '),
                                 style: text.bodyMedium?.copyWith(color: cs.primary, fontWeight: FontWeight.w600),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -1400,7 +1401,7 @@ class _ExerciseCard extends StatelessWidget {
   }
 
   /// 같은 종류 기구가 여러 대일 때 실제로 쓰는(쓴) 기구 고르기.
-  Future<void> _pickMachine(BuildContext context, AppState state, List<String> machines, [List<String> grips = const [], List<EquipmentType> types = const []]) async {
+  Future<void> _pickMachine(BuildContext context, AppState state, List<String> machines, [List<String> grips = const [], List<EquipmentType> types = const [], List<(String, String)> frogs = const []]) async {
     final current = state.equipmentLabelFor(plan, pe.equipmentType, pe: pe);
     final prog = state.progress[pe.exerciseId];
     final f = state.weightFactor(plan, pe.equipmentType, pe: pe);
@@ -1455,9 +1456,18 @@ class _ExerciseCard extends StatelessWidget {
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(c, 'grip:$id'),
                 child: Row(children: [
-                  Icon(id == pe.exerciseId ? Icons.radio_button_checked : Icons.radio_button_off, size: 20),
+                  Icon(id == pe.exerciseId && pe.grip == null ? Icons.radio_button_checked : Icons.radio_button_off, size: 20),
                   const SizedBox(width: 10),
                   Expanded(child: Text('${gripFor(id, pe.equipmentType)} · ${exerciseById(id)!.name}')),
+                ]),
+              ),
+            for (var k = 0; k < frogs.length; k++)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(c, 'frog:$k'),
+                child: Row(children: [
+                  Icon(pe.grip == frogs[k].$1 ? Icons.radio_button_checked : Icons.radio_button_off, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(frogs[k].$1)),
                 ]),
               ),
           ],
@@ -1471,8 +1481,13 @@ class _ExerciseCard extends StatelessWidget {
       return;
     }
     if (picked.startsWith('grip:')) {
-      final to = exerciseById(picked.substring(5));
-      if (to != null && to.id != pe.exerciseId) await state.swapExercise(plan, pe, to);
+      final id = picked.substring(5);
+      if (id != pe.exerciseId || pe.grip != null) await state.setGrip(plan, pe, id, null);
+      return;
+    }
+    if (picked.startsWith('frog:')) {
+      final f = frogs[int.parse(picked.substring(5))];
+      if (f.$1 != pe.grip || f.$2 != pe.exerciseId) await state.setGrip(plan, pe, f.$2, f.$1);
       return;
     }
     await state.setMachine(plan, pe, picked);
