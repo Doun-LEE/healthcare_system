@@ -20,6 +20,7 @@ class ThemeBackdrop extends StatelessWidget {
         AppThemeStyle.cute => dark ? 0.80 : 0.45,
         AppThemeStyle.tough => dark ? 0.62 : 0.78,
         AppThemeStyle.marine => dark ? 0.80 : 0.74,
+        AppThemeStyle.mono => 1.0, // 사진 없이 바탕색만
       };
 
   @override
@@ -39,12 +40,12 @@ class ThemeBackdrop extends StatelessWidget {
               const Positioned(left: 10, top: 90, child: Mascot(size: 70, bob: false)),
             ]),
           )
-        else
+        else if (style.backdrop != null)
         RepaintBoundary(
           child: DecoratedBox(
             decoration: BoxDecoration(color: surface),
             child: Image.asset(
-              style.backdrop,
+              style.backdrop!,
               fit: BoxFit.cover,
               cacheWidth: 720,
               gaplessPlayback: true,

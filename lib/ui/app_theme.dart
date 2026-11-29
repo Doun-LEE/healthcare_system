@@ -10,7 +10,8 @@ enum AppThemeStyle {
   basic('basic', '기본', '지금 모습 그대로. 차분한 초록.', Icons.circle_outlined),
   cute('cute', '귀여운', '파스텔 핑크 · 동글동글 · 마스코트 헬창애옹 🐱', Icons.favorite_border),
   tough('tough', '상남자', '쇳내·땀내 나는 체육관 · 검정과 불꽃 주황 · 굵은 숫자', Icons.fitness_center),
-  marine('marine', '해병대', '빨강·노랑 · 각진 · 악! 기합 가득 · 오도된 말투', Icons.military_tech);
+  marine('marine', '해병대', '빨강·노랑 · 각진 · 악! 기합 가득 · 오도된 말투', Icons.military_tech),
+  mono('mono', '모노', '검정·하양·회색만 · 사진 없이 단정하고 심플하게', Icons.contrast);
 
   const AppThemeStyle(this.id, this.label, this.description, this.icon);
   final String id;
@@ -29,15 +30,17 @@ enum AppThemeStyle {
       };
 
   /// 모든 화면 뒤에 깔리는 세로 배경 사진([ThemeBackdrop]).
-  String get backdrop => switch (this) {
+  String? get backdrop => switch (this) {
         AppThemeStyle.basic => 'assets/themes/basic_bg.jpg',
         AppThemeStyle.cute => 'assets/themes/cute_bg.jpg',
         AppThemeStyle.tough => 'assets/themes/tough_bg_full.jpg',
         AppThemeStyle.marine => 'assets/themes/marine_bg_full.jpg',
+        AppThemeStyle.mono => null,
       };
 
   /// 배경 사진 출처(라이선스 표시). 잘라내고 색 보정해서 썼다.
   String get photoCredit => switch (this) {
+        AppThemeStyle.mono => '',
         AppThemeStyle.basic => '배경 사진: Margaret Young / Unsplash (Unsplash License), 잘라내고 흐림 처리',
         AppThemeStyle.cute => '캐릭터: 헬창애옹·애옹 손그림 원화를 옮겨 그림',
         AppThemeStyle.tough => '배경 사진: Ambitious Studio* | Rick Barrett, Anastase Maragos / Unsplash (Unsplash License), 색 보정',
@@ -50,6 +53,7 @@ enum AppThemeStyle {
         AppThemeStyle.cute => const Color(0xFFF48FB1),
         AppThemeStyle.tough => const Color(0xFFFF5722),
         AppThemeStyle.marine => const Color(0xFFD7263D),
+        AppThemeStyle.mono => const Color(0xFF808080),
       };
 
   /// 모서리 반지름. 카드·입력창·버튼이 모두 이 값을 따른다.
@@ -58,6 +62,7 @@ enum AppThemeStyle {
         AppThemeStyle.cute => 28,
         AppThemeStyle.tough => 4,
         AppThemeStyle.marine => 2,
+        AppThemeStyle.mono => 12,
       };
 
   // ───────── 말투 ─────────
@@ -67,6 +72,7 @@ enum AppThemeStyle {
     final slot = hour < 5 ? 0 : hour < 11 ? 1 : hour < 17 ? 2 : 3;
     switch (this) {
       case AppThemeStyle.basic:
+      case AppThemeStyle.mono:
         return '${const ['늦은 밤이에요', '좋은 아침이에요', '좋은 오후예요', '좋은 저녁이에요'][slot]}, $name님';
       case AppThemeStyle.cute:
         return '${const ['늦은 밤이에요 🌙', '좋은 아침이에요 ☀️', '좋은 오후예요 🍀', '좋은 저녁이에요 ✨'][slot]}, $name님';
@@ -86,7 +92,7 @@ enum AppThemeStyle {
 
   /// 운동 완료 버튼.
   String finishButton(int percent) => switch (this) {
-        AppThemeStyle.basic => '운동 완료 ($percent%)',
+        AppThemeStyle.basic || AppThemeStyle.mono => '운동 완료 ($percent%)',
         AppThemeStyle.cute => '오늘도 해냈어요 🎉 ($percent%)',
         AppThemeStyle.tough => '끝장냈다 ($percent%)',
         AppThemeStyle.marine => '악!! 임무 완수 보고 ($percent%) 필승!',
@@ -94,7 +100,7 @@ enum AppThemeStyle {
 
   /// 완료된 날의 머리 문구.
   String finishedLine(int percent) => switch (this) {
-        AppThemeStyle.basic => '완료됨 · $percent% 수행',
+        AppThemeStyle.basic || AppThemeStyle.mono => '완료됨 · $percent% 수행',
         AppThemeStyle.cute => '완료! $percent% 해냈어요 🎀',
         AppThemeStyle.tough => '박살 · $percent% 수행',
         AppThemeStyle.marine => '악!! 임무 완수! 빨간 명찰 값 한 것이다 · $percent% 필승!',
@@ -105,12 +111,12 @@ enum AppThemeStyle {
         AppThemeStyle.marine => '악!! 해병이 쉬게 되어 있나?! … $date 휴식, 계획된 휴식이면 인정한다! 내일은 두 배로 실시!!',
         AppThemeStyle.tough => '$date 휴식. 쉬는 것도 계획이다. 대신 다음 날은 핑계 없다.',
         AppThemeStyle.cute => '$date 푹 쉬는 날로 표시했어요 🛌',
-        AppThemeStyle.basic => '$date 휴식일로 표시했어요.',
+        AppThemeStyle.basic || AppThemeStyle.mono => '$date 휴식일로 표시했어요.',
       };
 
   /// 테마별 오늘의 한마디 묶음. 날짜로 하나를 고른다.
   List<String> get quotes => switch (this) {
-        AppThemeStyle.basic => _basicQuotes,
+        AppThemeStyle.basic || AppThemeStyle.mono => _basicQuotes,
         AppThemeStyle.cute => _cuteQuotes,
         AppThemeStyle.tough => _toughQuotes,
         AppThemeStyle.marine => _marineQuotes,
@@ -404,6 +410,75 @@ ThemeData _buildBaseTheme(AppThemeStyle style, Brightness brightness) {
               tertiaryContainer: const Color(0xFFCFC5A8),
               onTertiaryContainer: const Color(0xFF221F12),
             );
+    case AppThemeStyle.mono:
+      // 검정·하양·회색만. 강조도 검정(다크는 하양) 하나.
+      scheme = dark
+          ? const ColorScheme(
+              brightness: Brightness.dark,
+              surface: Color(0xFF0E0E0E),
+              surfaceContainerLowest: Color(0xFF000000),
+              surfaceContainerLow: Color(0xFF181818),
+              surfaceContainer: Color(0xFF202020),
+              surfaceContainerHigh: Color(0xFF2A2A2A),
+              surfaceContainerHighest: Color(0xFF353535),
+              onSurface: Color(0xFFF2F2F2),
+              onSurfaceVariant: Color(0xFFAAAAAA),
+              outline: Color(0xFF777777),
+              outlineVariant: Color(0xFF333333),
+              primary: Color(0xFFF2F2F2),
+              onPrimary: Color(0xFF111111),
+              primaryContainer: Color(0xFF3A3A3A),
+              onPrimaryContainer: Color(0xFFF2F2F2),
+              secondary: Color(0xFFC8C8C8),
+              onSecondary: Color(0xFF111111),
+              secondaryContainer: Color(0xFF2E2E2E),
+              onSecondaryContainer: Color(0xFFEEEEEE),
+              tertiary: Color(0xFF9E9E9E),
+              onTertiary: Color(0xFF111111),
+              tertiaryContainer: Color(0xFF2A2A2A),
+              onTertiaryContainer: Color(0xFFEEEEEE),
+              error: Color(0xFFF2F2F2),
+              onError: Color(0xFF111111),
+              errorContainer: Color(0xFF444444),
+              onErrorContainer: Color(0xFFF2F2F2),
+              inverseSurface: Color(0xFFEEEEEE),
+              onInverseSurface: Color(0xFF111111),
+              inversePrimary: Color(0xFF333333),
+              surfaceTint: Colors.transparent,
+            )
+          : const ColorScheme(
+              brightness: Brightness.light,
+              surface: Color(0xFFF4F4F4),
+              surfaceContainerLowest: Color(0xFFFFFFFF),
+              surfaceContainerLow: Color(0xFFFFFFFF),
+              surfaceContainer: Color(0xFFEEEEEE),
+              surfaceContainerHigh: Color(0xFFE4E4E4),
+              surfaceContainerHighest: Color(0xFFD9D9D9),
+              onSurface: Color(0xFF111111),
+              onSurfaceVariant: Color(0xFF555555),
+              outline: Color(0xFF8A8A8A),
+              outlineVariant: Color(0xFFD0D0D0),
+              primary: Color(0xFF111111),
+              onPrimary: Color(0xFFFFFFFF),
+              primaryContainer: Color(0xFFE0E0E0),
+              onPrimaryContainer: Color(0xFF111111),
+              secondary: Color(0xFF444444),
+              onSecondary: Color(0xFFFFFFFF),
+              secondaryContainer: Color(0xFFE6E6E6),
+              onSecondaryContainer: Color(0xFF111111),
+              tertiary: Color(0xFF666666),
+              onTertiary: Color(0xFFFFFFFF),
+              tertiaryContainer: Color(0xFFEEEEEE),
+              onTertiaryContainer: Color(0xFF111111),
+              error: Color(0xFF111111),
+              onError: Color(0xFFFFFFFF),
+              errorContainer: Color(0xFFDDDDDD),
+              onErrorContainer: Color(0xFF111111),
+              inverseSurface: Color(0xFF1A1A1A),
+              onInverseSurface: Color(0xFFF2F2F2),
+              inversePrimary: Color(0xFFDDDDDD),
+              surfaceTint: Colors.transparent,
+            );
   }
 
   final theme = ThemeData(
@@ -418,6 +493,34 @@ ThemeData _buildBaseTheme(AppThemeStyle style, Brightness brightness) {
   switch (style) {
     case AppThemeStyle.basic:
       return theme;
+
+    case AppThemeStyle.mono:
+      final line = BorderSide(color: scheme.outlineVariant);
+      return theme.copyWith(
+        scaffoldBackgroundColor: scheme.surface,
+        appBarTheme: AppBarTheme(
+          backgroundColor: scheme.surface,
+          foregroundColor: scheme.onSurface,
+          surfaceTintColor: Colors.transparent,
+          shape: Border(bottom: line),
+        ),
+        cardTheme: theme.cardTheme.copyWith(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(r), side: line),
+        ),
+        chipTheme: theme.chipTheme.copyWith(side: line),
+        segmentedButtonTheme: SegmentedButtonThemeData(style: SegmentedButton.styleFrom(selectedBackgroundColor: scheme.primary, selectedForegroundColor: scheme.onPrimary)),
+        floatingActionButtonTheme: FloatingActionButtonThemeData(backgroundColor: scheme.primary, foregroundColor: scheme.onPrimary, elevation: 0),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: scheme.surface,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: scheme.primary,
+          iconTheme: WidgetStateProperty.resolveWith(
+            (s) => IconThemeData(color: s.contains(WidgetState.selected) ? scheme.onPrimary : scheme.onSurfaceVariant),
+          ),
+        ),
+        progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary, linearTrackColor: scheme.surfaceContainerHighest),
+        dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: 1),
+      );
 
     case AppThemeStyle.cute:
       // 글자는 조금 통통하게(굵기 한 단계 위), 자간을 살짝 넓혀 부드럽게.

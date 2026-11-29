@@ -88,6 +88,15 @@ class CardLook {
             badge: MarineEmblem(size: 26),
             tagline: '#FitRoutine · 악! 임무 완수! 필승!',
           ),
+        AppThemeStyle.mono => const CardLook(
+            bg1: Color(0xFF0E0E0E),
+            bg2: Color(0xFF2A2A2A),
+            accent: Colors.white,
+            fg: Colors.white,
+            muted: Color(0xFFAAAAAA),
+            tile: Color(0x17FFFFFF),
+            glow: Color(0xFF9E9E9E),
+          ),
       };
 }
 

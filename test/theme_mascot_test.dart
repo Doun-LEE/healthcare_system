@@ -48,6 +48,9 @@ void main() {
     expect(AppThemeStyle.parse('marine'), AppThemeStyle.marine);
     expect(AppThemeStyle.parse('없는값'), AppThemeStyle.basic);
     // 말투가 테마마다 다르다
-    expect({for (final s in AppThemeStyle.values) s.finishedLine(100)}.length, AppThemeStyle.values.length);
+    // (모노는 색만 다르고 말투는 기본과 같다)
+    expect({for (final s in AppThemeStyle.values) s.finishedLine(100)}.length, AppThemeStyle.values.length - 1);
+    expect(AppThemeStyle.mono.finishedLine(100), AppThemeStyle.basic.finishedLine(100));
+    expect(AppThemeStyle.mono.backdrop, isNull);
   });
 }
