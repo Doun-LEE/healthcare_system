@@ -37,8 +37,9 @@ class GymScreen extends StatelessWidget {
             : DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                   value: gym.id,
+                  isExpanded: true, // 긴 헬스장 이름은 줄여서(좁은 폰에서 버튼과 겹치지 않게)
                   items: state.gyms
-                      .map((g) => DropdownMenuItem(value: g.id, child: Text(g.name, style: text.titleLarge)))
+                      .map((g) => DropdownMenuItem(value: g.id, child: Text(g.name, style: text.titleLarge, overflow: TextOverflow.ellipsis)))
                       .toList(),
                   onChanged: (v) => v == null ? null : state.setActiveGym(v),
                 ),

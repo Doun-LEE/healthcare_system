@@ -75,15 +75,43 @@ class _StatsScreenState extends State<StatsScreen> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
+                // 요약 → 꾸준함·무게 → 부위 밸런스 → 쉬어 갈 때 → 근육 자세히
                 // 요약 타일
-                Row(children: [
+                Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+                    child: Row(children: [
                   _Tile(label: '세션', value: '${s.sessions}회'),
                   _Tile(label: '세트', value: '${s.totalSets}'),
                   _Tile(label: '총 볼륨', value: s.totalTonnage >= 1000 ? '${(s.totalTonnage / 1000).toStringAsFixed(1)}t' : '${s.totalTonnage.round()}kg'),
                   _Tile(label: '평균 강도', value: s.avgRpe == null ? '-' : s.avgRpe!.toStringAsFixed(1)),
-                ]),
-                const SizedBox(height: 14),
+                    ]),
+                  ),
+                ),
 
+                // 주간 세션
+                _Card(
+                  title: '주간 세션 수',
+                  subtitle: '막대는 그 주에 끝낸 운동 횟수, 숫자는 세트예요.',
+                  child: _WeekBars(weeks: s.weeks),
+                ),
+
+                // 무게 추이
+                if (s.trends.isNotEmpty)
+                  _Card(
+                    title: '주요 운동 무게 추이',
+                    subtitle: '날마다 가장 무겁게 든 무게. 같은 운동을 2번 넘게 하면 보여요.',
+                    child: Column(
+                      children: [for (final t in s.trends) _TrendRow(trend: t)],
+                    ),
+                  ),
+                if (s.cardioMinutes > 0)
+                  _Card(
+                    title: '유산소',
+                    subtitle: '$days일 동안 총 ${s.cardioMinutes}분 · 주 평균 ${(s.cardioMinutes / (days / 7)).round()}분',
+                    child: const SizedBox.shrink(),
+                  ),
                 // 부위별 밸런스
                 _Card(
                   title: '부위별 비율 (완료 세트 기준, ${from.month}/${from.day}~${to.month}/${to.day})',
@@ -96,6 +124,12 @@ class _StatsScreenState extends State<StatsScreen> {
                   child: _BalanceBars(summary: s),
                 ),
 
+                _Card(
+                  title: '정체기 · 디로드',
+                  subtitle: '기록이 멈춘 운동과, 쉬어 갈 때인지 알려 줘요.',
+                  child: const PlateauSection(),
+                ),
+
                 // 근육별 회복 상태(지금 기준)
                 _Card(
                   title: '근육별 회복 상태',
@@ -103,16 +137,10 @@ class _StatsScreenState extends State<StatsScreen> {
                   child: MuscleRecoveryList(items: MuscleRecovery.compute(state.myPlans)),
                 ),
 
-                _Card(
-                  title: '정체기 · 디로드',
-                  subtitle: '기록이 멈춘 운동과, 쉬어 갈 때인지 알려 줘요.',
-                  child: const PlateauSection(),
-                ),
-
                 // 근육별 열지도(해부도)
                 _Card(
                   title: '근육별 자극 · 해부도',
-                  subtitle: '주동근 1.0 · 보조근 0.4 세트 가중으로 근육 22개를 따로 집계. 유산소는 워치 심박으로 강도 보정.',
+                  subtitle: '근육 22개를 따로 세어 진할수록 많이 한 곳이에요.',
                   child: MuscleHeatSection(stats: ms),
                 ),
                 if (!ms.watch.isEmpty)
@@ -122,28 +150,6 @@ class _StatsScreenState extends State<StatsScreen> {
                     child: WatchSummaryCard(watch: ms.watch),
                   ),
 
-                // 주간 세션
-                _Card(
-                  title: '주간 세션 수',
-                  subtitle: '막대 = 그 주에 완료한 세션. 숫자는 세트.',
-                  child: _WeekBars(weeks: s.weeks),
-                ),
-
-                // 무게 추이
-                if (s.trends.isNotEmpty)
-                  _Card(
-                    title: '주요 운동 무게 추이',
-                    subtitle: '세션별 최고 수행 무게. 같은 운동을 2회 이상 했을 때 표시.',
-                    child: Column(
-                      children: [for (final t in s.trends) _TrendRow(trend: t)],
-                    ),
-                  ),
-                if (s.cardioMinutes > 0)
-                  _Card(
-                    title: '유산소',
-                    subtitle: '$days일 동안 총 ${s.cardioMinutes}분 · 주 평균 ${(s.cardioMinutes / (days / 7)).round()}분',
-                    child: const SizedBox.shrink(),
-                  ),
               ],
             ),
     );
@@ -159,10 +165,8 @@ class _Tile extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Expanded(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 3),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(14)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
         child: Column(children: [
           Text(value, style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
           Text(label, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),

@@ -19,6 +19,7 @@ import 'widgets/mascot.dart';
 import 'widgets/backup_section.dart';
 import 'widgets/body_records.dart';
 import 'friends_screen.dart';
+import 'partner_profile_screen.dart';
 import 'shared_gym_admin_screen.dart';
 import 'widgets/version_section.dart';
 import 'widgets/rank_badge.dart';
@@ -54,28 +55,38 @@ class ProfileScreen extends StatelessWidget {
       ),
       body: TabBarView(children: [
        tab([
-          if (state.myRank case final r?)
-            Card(
+          // 맨 위 한 장: 랭크 + 숫자 3개. 누르면 친구에게 보이는 내 프로필.
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => PartnerProfileScreen.openMine(context),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  RankPlate(rank: r),
-                  const SizedBox(height: 6),
-                  Text(
-                    r.estimated
-                        ? '힘은 숙련도로 어림했어요. 아래 3대 기록·체성분을 넣으면 정확해져요. 꾸준함은 최근 4주 운동 횟수(12회 만점).'
-                        : '힘(3대·체성분 레벨 판정) 70% + 꾸준함(최근 4주 운동 횟수, 12회 만점) 30%.',
-                    style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                  if (state.myRank case final r?) ...[
+                    RankPlate(rank: r),
+                    const SizedBox(height: 6),
+                    Text(
+                      r.estimated
+                          ? '힘은 숙련도로 어림했어요. 아래 3대 기록·체성분을 넣으면 정확해져요. 꾸준함은 최근 4주 운동 횟수(12회 만점).'
+                          : '힘(3대·체성분 레벨 판정) 70% + 꾸준함(최근 4주 운동 횟수, 12회 만점) 30%.',
+                      style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                    const Divider(height: 20),
+                  ],
+                  Row(children: [
+                    _Stat(label: '완료 세션', value: '${state.completedSessions}'),
+                    _Stat(label: '연속 주', value: '${state.currentStreakWeeks}주'),
+                    _Stat(label: '숙련도', value: u.level.label),
+                  ]),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Text('친구에게 보이는 내 프로필 ›', style: text.labelMedium?.copyWith(color: cs.primary)),
                   ),
                 ]),
               ),
             ),
-          // 통계
-          Row(children: [
-            _Stat(label: '완료 세션', value: '${state.completedSessions}'),
-            _Stat(label: '연속 주', value: '${state.currentStreakWeeks}주'),
-            _Stat(label: '숙련도', value: u.level.label),
-          ]),
+          ),
           const SizedBox(height: 8),
           _Section(title: '운동 성향', children: [
             StyleCard(people: [('나', state.myStyle)], trendFrom: state.myStyleLastMonth),
@@ -583,15 +594,12 @@ class _Stat extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     return Expanded(
-      child: Card(
-        color: cs.surfaceContainerHigh,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Column(children: [
-            Text(value, style: text.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-            Text(label, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-          ]),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(children: [
+          Text(value, style: text.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+          Text(label, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+        ]),
       ),
     );
   }
