@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models/models.dart';
 import '../models/official_gym.dart';
+import '../services/kakao_geocode.dart';
 import '../state/app_state.dart';
 
 const _seoul = LatLng(37.5665, 126.9780);
@@ -312,6 +313,8 @@ Future<void> publishOfficialDialog(BuildContext context, Gym gym) async {
   final address = TextEditingController(text: o?.address ?? '');
   LatLng? pin = o != null && o.hasLocation ? LatLng(o.lat!, o.lng!) : null;
   final mapCtrl = MapController();
+  var finding = false;
+  String? found;
   final ok = await showDialog<String>(
     context: context,
     builder: (c) => StatefulBuilder(builder: (c, setState) {
@@ -327,6 +330,29 @@ Future<void> publishOfficialDialog(BuildContext context, Gym gym) async {
               TextField(controller: name, decoration: const InputDecoration(labelText: '헬스장 이름')),
               TextField(controller: region, decoration: const InputDecoration(labelText: '지역 (예: 서울 강남구 역삼동)')),
               TextField(controller: address, decoration: const InputDecoration(labelText: '주소 (예: 오산로 195 명신빌딩 2층)')),
+              if (kakaoGeocodeReady)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    icon: finding
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.travel_explore, size: 18),
+                    label: const Text('주소로 지도 위치 찾기 (카카오)'),
+                    onPressed: finding
+                        ? null
+                        : () async {
+                            setState(() => finding = true);
+                            final hit = await kakaoGeocode(region: region.text, address: address.text, name: name.text);
+                            setState(() {
+                              finding = false;
+                              found = hit == null ? '못 찾았어요. 지도를 눌러 직접 찍어 주세요.' : '찾음: ${hit.label} · 틀리면 지도를 눌러 고쳐요';
+                              if (hit != null) pin = LatLng(hit.lat, hit.lng);
+                            });
+                            if (hit != null) mapCtrl.move(LatLng(hit.lat, hit.lng), 17);
+                          },
+                  ),
+                ),
+              if (found != null) Text(found!, style: Theme.of(c).textTheme.bodySmall),
               const SizedBox(height: 8),
               Row(children: [
                 Expanded(child: Text(pin == null ? '헬스장에 있으면 [지금 위치], 아니면 지도를 눌러 찍어요' : '위치 ${pin!.latitude.toStringAsFixed(5)}, ${pin!.longitude.toStringAsFixed(5)}')),
@@ -380,6 +406,11 @@ Future<void> publishOfficialDialog(BuildContext context, Gym gym) async {
     await state.unpublishOfficialGym(gym);
     messenger.showSnackBar(const SnackBar(content: Text('공식 헬스장에서 내렸어요.')));
   } else if (ok == 'save') {
+    // 위치를 안 찍었으면 주소로 한 번 찾아 본다.
+    if (pin == null && kakaoGeocodeReady) {
+      final hit = await kakaoGeocode(region: region.text, address: address.text, name: name.text);
+      if (hit != null) pin = LatLng(hit.lat, hit.lng);
+    }
     final err = await state.publishOfficialGym(
       gym,
       name: name.text.trim().isEmpty ? gym.name : name.text.trim(),

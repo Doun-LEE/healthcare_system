@@ -85,7 +85,8 @@ jobs:
           flutter build apk --release \
             --target-platform android-arm,android-arm64 \
             --build-name=${{ steps.ver.outputs.version }} \
-            --build-number=${{ steps.ver.outputs.build }} 2>&1 | tee build.log
+            --build-number=${{ steps.ver.outputs.build }} \
+            --dart-define=KAKAO_REST_KEY=${{ secrets.KAKAO_REST_KEY }} 2>&1 | tee build.log
           rc=${PIPESTATUS[0]}
           set -e
           if [ "$rc" != "0" ]; then
