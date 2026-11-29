@@ -44,10 +44,10 @@ class GymScreen extends StatelessWidget {
                 ),
               ),
         actions: [
-          IconButton(
-            tooltip: '공식 헬스장 찾기',
-            icon: const Icon(Icons.travel_explore),
+          TextButton.icon(
             onPressed: () => OfficialGymsScreen.open(context),
+            icon: const Icon(Icons.verified_outlined, size: 18),
+            label: const Text('공식 찾기'),
           ),
           if (gym != null && gym.equipment.isNotEmpty)
             ValueListenableBuilder<bool>(
