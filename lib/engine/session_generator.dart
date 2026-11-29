@@ -652,9 +652,10 @@ class SessionGenerator {
     final machine = ms.isEmpty
         ? null
         : (prog?.lastMachine != null && ms.contains(prog!.lastMachine) ? prog.lastMachine : ms.first);
-    final machineWeight = machine == null ? null : prog?.machineWeights[machine];
+    final machineWeight = machine == null || !ex.loadType.perMachine ? null : prog?.machineWeights[machine];
     // 이 기구 기록은 없고 다른 기구에서 쌓은 무게만 있으면 '처음 쓰는 기구'로 알려 준다.
     final otherMachine = (machineWeight == null || machineWeight <= 0) &&
+            ex.loadType.perMachine &&
             machine != null &&
             prog != null &&
             prog.workingWeight > 0 &&
@@ -670,6 +671,13 @@ class SessionGenerator {
     } else {
       weight = _estimator.initialWeight(ex, reps,
           maxWeightKg: req.equipmentMax[equipment]);
+    }
+    // 지난번에 처방보다 무겁게(횟수는 적게) 들었으면 그 세트를 오늘 횟수로 환산한 무게까지 올린다.
+    if (prog != null && weight > 0 && step > 0 && (!ex.loadType.perMachine || machine == null || prog.lastMachine == machine)) {
+      var fromLast = LoadEstimator.roundTo(prog.lastSetsAt(reps), step);
+      final cap = req.equipmentMax[equipment];
+      if (cap != null && cap > 0 && fromLast > cap) fromLast = cap;
+      if (fromLast > weight) weight = fromLast;
     }
     if (req.intensityFactor < 0.95 && weight > 0) {
       weight = LoadEstimator.roundTo(weight * 0.95, step);

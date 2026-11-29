@@ -143,8 +143,25 @@ class Progression {
     final plannedWeight = planned.topSet.targetWeight;
     final lowered = !lightDay && maxDoneWeight > 0 && maxDoneWeight < plannedWeight;
     if (lowered) newWeight = maxDoneWeight;
+    // 처방보다 확실히 무겁게 들었으면(횟수는 적어도) 실패가 아니라 스스로 올린 것:
+    // 가장 센 세트를 평소 목표 횟수로 환산한 무게를 새 기준으로.
+    final heavier = plannedWeight > 0 && maxDoneWeight >= plannedWeight + step * 2 && maxDoneWeight > plannedWeight * 1.1;
+    var converted = 0.0;
+    if (heavier) {
+      for (final s in done) {
+        final w = s.effectiveWeight;
+        final r = min(15, s.effectiveReps);
+        if (w <= 0 || r <= 0) continue;
+        converted = max(converted, w * (1 + r / 30) / (1 + current.targetReps / 30));
+      }
+      converted = LoadEstimator.roundTo(converted, step);
+    }
 
-    if (lowered && allHit) {
+    if (heavier && converted > 0) {
+      newWeight = max(newWeight, converted);
+      current.consecutiveFail = 0;
+      msg = '처방보다 무겁게 수행 → 기준 ${_fmt(newWeight)}kg';
+    } else if (lowered && allHit) {
       current.consecutiveSuccess = 0;
       current.consecutiveFail = 0;
       if (overReps) {

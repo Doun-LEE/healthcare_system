@@ -196,6 +196,10 @@ enum LoadType {
 
   const LoadType(this.increment);
 
+  /// 기구(레버 비율·도르래)마다 무게 느낌이 달라 기구별로 무게를 따로 기억하는 종류.
+  /// 바벨·덤벨은 랙·벤치가 달라도 같은 무게라 하나로 본다.
+  bool get perMachine => this == LoadType.machine || this == LoadType.cable;
+
   /// 한 번에 올리거나 내리는 최소 단위(kg). 덤벨은 한 손 기준.
   final double increment;
 
@@ -1652,6 +1656,19 @@ class ExerciseProgress {
 
   /// 지난번에 실제로 한 세트들(순서대로). 다음 처방에서 세트별 무게 배치(램프업·피라미드)를 따라간다.
   List<SetRecord> lastSets;
+
+  /// 지난번 세트 중 가장 센 세트를 [reps]회 기준 무게로 환산(Epley). 0이면 기록 없음.
+  /// 처방보다 무겁게 적은 횟수로 든 경우(예: 13회 처방에 100~140kg × 5회)를 기준에 반영할 때 쓴다.
+  double lastSetsAt(int reps) {
+    var best = 0.0;
+    for (final s in lastSets) {
+      if (s.weight <= 0 || s.reps <= 0) continue;
+      final r = s.reps > 15 ? 15 : s.reps;
+      final w = s.weight * (1 + r / 30) / (1 + reps / 30);
+      if (w > best) best = w;
+    }
+    return best;
+  }
   int targetReps;
 
   /// 유산소 기구 강도 단계(현재 작업 레벨).

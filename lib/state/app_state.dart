@@ -3117,9 +3117,11 @@ class AppState extends ChangeNotifier {
       if (oldTop <= 0) continue;
       final step = steps[pe.equipmentType] ?? ex.loadType.increment;
       double target;
-      final mw = pe.machine == null ? null : progress[pe.exerciseId]?.machineWeights[pe.machine!];
+      final mw = pe.machine == null || !ex.loadType.perMachine ? null : progress[pe.exerciseId]?.machineWeights[pe.machine!];
       if (!pe.warmup && mw != null && mw > 0) {
         target = mw;
+        // 주의 부위로 가볍게 처방한 운동은 그대로 가볍게.
+        if ((pe.note ?? '').contains('주의 · 가볍게')) target *= 0.6;
       } else {
         final gen = SessionGenerator(SessionRequest(
           groups: [ex.group],
@@ -3322,7 +3324,7 @@ class AppState extends ChangeNotifier {
         cur.workingWeight = baseline;
       }
       // 같은 종류 기구가 여러 대: 이 기구에서의 무게를 기준으로 판정(처음 쓰는 기구면 오늘 처방 무게).
-      if (pe.machine != null) {
+      if (pe.machine != null && ex.loadType.perMachine) {
         final mw = cur.machineWeights[pe.machine!];
         if (mw != null && mw > 0) {
           cur.workingWeight = mw;
@@ -4891,7 +4893,7 @@ class AppState extends ChangeNotifier {
       final prog = progress[ex.id];
       final ms = machinesHere[eq] ?? const <String>[];
       final machine = ms.length < 2 ? null : (prog?.lastMachine != null && ms.contains(prog!.lastMachine) ? prog.lastMachine : ms.first);
-      final mw = machine == null ? null : prog?.machineWeights[machine];
+      final mw = machine == null || !ex.loadType.perMachine ? null : prog?.machineWeights[machine];
       var weight = (mw != null && mw > 0)
           ? mw
           : (prog != null && prog.workingWeight > 0)
