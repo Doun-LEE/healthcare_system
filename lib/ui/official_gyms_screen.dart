@@ -36,6 +36,16 @@ Future<LatLng?> currentLatLng() async {
   }
 }
 
+/// 지도 앱 링크: 네이버·카카오는 이름+주소 검색(정확한 가게가 뜸), 위치만 있으면 좌표로.
+Uri naverMapUri(OfficialGym o) => Uri.parse('https://map.naver.com/p/search/${Uri.encodeComponent(_placeQuery(o))}');
+Uri kakaoMapUri(OfficialGym o) => o.hasLocation
+    ? Uri.parse('https://map.kakao.com/link/map/${Uri.encodeComponent(o.name)},${o.lat},${o.lng}')
+    : Uri.parse('https://map.kakao.com/link/search/${Uri.encodeComponent(_placeQuery(o))}');
+Uri googleMapUri(OfficialGym o) => Uri.parse(o.hasLocation
+    ? 'https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}'
+    : 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeQueryComponent(_placeQuery(o))}');
+String _placeQuery(OfficialGym o) => [o.region, o.name].where((s) => s.isNotEmpty).join(' ');
+
 String _km(double d) => d < 1 ? '${(d * 1000).round()}m' : '${d.toStringAsFixed(d < 10 ? 1 : 0)}km';
 String _ymd(DateTime d) => '${d.year}.${d.month}.${d.day}';
 
@@ -247,15 +257,14 @@ Future<void> showOfficialGymSheet(BuildContext context, OfficialGym o) {
                 ]),
               ),
             ),
-            if (o.hasLocation)
-              TextButton.icon(
-                icon: const Icon(Icons.map_outlined),
-                label: const Text('지도 앱에서 위치 보기'),
-                onPressed: () => launchUrl(
-                  Uri.parse('https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}'),
-                  mode: LaunchMode.externalApplication,
+            Wrap(spacing: 4, children: [
+              for (final (label, uri) in [('네이버 지도', naverMapUri(o)), ('카카오맵', kakaoMapUri(o)), ('구글 지도', googleMapUri(o))])
+                TextButton.icon(
+                  icon: const Icon(Icons.map_outlined, size: 18),
+                  label: Text(label),
+                  onPressed: () => launchUrl(uri, mode: LaunchMode.externalApplication),
                 ),
-              ),
+            ]),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 6, children: [
               if (canToday)
@@ -317,10 +326,10 @@ Future<void> publishOfficialDialog(BuildContext context, Gym gym) async {
                   style: Theme.of(c).textTheme.bodySmall),
               TextField(controller: name, decoration: const InputDecoration(labelText: '헬스장 이름')),
               TextField(controller: region, decoration: const InputDecoration(labelText: '지역 (예: 서울 강남구 역삼동)')),
-              TextField(controller: address, decoration: const InputDecoration(labelText: '주소 (선택)')),
+              TextField(controller: address, decoration: const InputDecoration(labelText: '주소 (예: 오산로 195 명신빌딩 2층)')),
               const SizedBox(height: 8),
               Row(children: [
-                Expanded(child: Text(pin == null ? '지도를 눌러 위치를 찍어요' : '위치 ${pin!.latitude.toStringAsFixed(5)}, ${pin!.longitude.toStringAsFixed(5)}')),
+                Expanded(child: Text(pin == null ? '헬스장에 있으면 [지금 위치], 아니면 지도를 눌러 찍어요' : '위치 ${pin!.latitude.toStringAsFixed(5)}, ${pin!.longitude.toStringAsFixed(5)}')),
                 TextButton.icon(
                   icon: const Icon(Icons.my_location, size: 18),
                   label: const Text('지금 위치'),
