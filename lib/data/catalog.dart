@@ -2413,6 +2413,19 @@ List<String> gripVariants(String exerciseId) {
   return const [];
 }
 
+/// 운동은 그대로 두고 바꿔 끼울 수 있는 손잡이. 무게 기록은 같은 운동으로 이어진다.
+const gripOptions = <String, List<String>>{
+  'face_pull': ['로프', '일자 바', '한 손 손잡이 2개'],
+  'straight_arm_pd': ['일자 바', '로프', 'EZ 바'],
+  'cable_crunch': ['로프', '일자 바'],
+  'overhead_tri': ['로프', '일자 바', 'EZ 바', 'V 바'],
+  'upright_row': ['일자 바', 'EZ 바', '로프'],
+  'front_raise': ['일자 바', '한 손 손잡이', '로프'],
+  'cable_lateral': ['한 손 손잡이', '손잡이 없이(케이블 끝)', '손목 스트랩'],
+  'rear_delt_fly': ['한 손 손잡이', '손잡이 없이(케이블 끝)'],
+  'woodchop': ['한 손 손잡이', '로프'],
+};
+
 const _cableTypes = {
   EquipmentType.cableMachine,
   EquipmentType.functionalTrainer,

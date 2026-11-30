@@ -153,15 +153,16 @@ class AppState extends ChangeNotifier {
     if (pe.anyCompleted || plan.isFinished) {
       if (prog != null && plan.isFinished) {
         final done = pe.sets.where((s) => s.completed).fold<double>(0, (a, s) => max(a, s.effectiveWeight));
-        if (old != null && prog.lastMachine == old && prog.machineWeights[old] == prog.workingWeight) prog.machineWeights.remove(old);
+        final free = !pe.equipmentType.perMachine;
+        if (!free && old != null && prog.lastMachine == old && prog.machineWeights[old] == prog.workingWeight) prog.machineWeights.remove(old);
         if (prog.lastMachine == null || prog.lastMachine == old) {
           // 그 기구에서 실제로 든 무게를 그 기구 기록으로.
-          prog.machineWeights[machine] = done > 0 ? done : prog.workingWeight;
+          if (!free) prog.machineWeights[machine] = done > 0 ? done : prog.workingWeight;
           prog.lastMachine = machine;
         }
       }
     } else if (ex != null) {
-      final w = prog?.machineWeights[machine];
+      final w = pe.equipmentType.perMachine ? prog?.machineWeights[machine] : null;
       final top = pe.sets.isEmpty ? 0.0 : pe.topSet.targetWeight;
       if (w != null && w > 0 && top > 0) {
         final step = stepForPlan(plan)[pe.equipmentType] ?? ex.loadType.increment;
@@ -2812,7 +2813,8 @@ class AppState extends ChangeNotifier {
       sets: base.sets,
       note: personal ? '개인 추가 · 파트너에게 안 보냄' : '직접 추가',
       personal: personal,
-    );
+      machine: base.machine,
+    )..grip = base.grip;
     // 같은 구역(웨이트/복근/유산소)의 마지막 뒤에 넣는다.
     final sec = SessionGenerator.sectionOf(planned);
     final idx = plan.exercises.lastIndexWhere((p) => SessionGenerator.sectionOf(p) == sec);
@@ -3117,7 +3119,7 @@ class AppState extends ChangeNotifier {
       if (oldTop <= 0) continue;
       final step = steps[pe.equipmentType] ?? ex.loadType.increment;
       double target;
-      final mw = pe.machine == null || !ex.loadType.perMachine ? null : progress[pe.exerciseId]?.machineWeights[pe.machine!];
+      final mw = pe.machine == null ? null : progress[pe.exerciseId]?.machineWeights[pe.equipmentType.weightKey(pe.machine)];
       if (!pe.warmup && mw != null && mw > 0) {
         target = mw;
         // 주의 부위로 가볍게 처방한 운동은 그대로 가볍게.
@@ -3176,9 +3178,51 @@ class AppState extends ChangeNotifier {
       await swapExercise(plan, pe, to);
     }
     if (i >= plan.exercises.length) return;
+    // 손잡이 이름은 내 화면·기록용이라 파트너에게 다시 보내지 않는다.
     plan.exercises[i].grip = grip;
+    _markCustom(plan);
     await _save();
-    await resyncPartnerDay(plan);
+  }
+
+  /// 시작 전 이 운동을 할 수 있는 실제 기구 전부(종류 무관, 같은 기구는 한 번만).
+  /// 케이블·멀티스테이션·랫풀다운처럼 종류가 달라도 한 목록에서 고른다.
+  List<(EquipmentType, String)> gearChoices(DayPlan plan, PlannedExercise pe) {
+    final ex = exerciseById(pe.exerciseId);
+    if (ex == null) return const [];
+    final avail = availableFor(plan);
+    final by = machinesForPlan(plan);
+    final own = by[pe.equipmentType] ?? const <String>[];
+    final seen = <String>{};
+    return [
+      for (final t in {...ex.equipment, pe.equipmentType})
+        if (t == pe.equipmentType || (avail.contains(t) && !_fallbackGear(ex, t, avail)))
+          for (final m in by[t] ?? const <String>[])
+            if ((t == pe.equipmentType || !own.contains(m)) && seen.add(m)) (t, m),
+    ];
+  }
+
+  /// 케이블이 있으면 굳이 쓰지 않는 대체 기구(페이스 풀을 랫풀다운 머신으로).
+  static bool _fallbackGear(Exercise ex, EquipmentType t, Set<EquipmentType> avail) =>
+      ex.id == 'face_pull' && t == EquipmentType.latPulldown && avail.contains(EquipmentType.cableMachine);
+
+  /// 이름 있는 기구가 없는 종류만 '도구'로 따로 고른다(맨몸 등).
+  List<EquipmentType> toolChoices(DayPlan plan, PlannedExercise pe) {
+    final ex = exerciseById(pe.exerciseId);
+    if (ex == null) return const [];
+    final avail = availableFor(plan);
+    final by = machinesForPlan(plan);
+    return [
+      for (final t in ex.equipment)
+        if (avail.contains(t) && (by[t] ?? const <String>[]).isEmpty && !_fallbackGear(ex, t, avail)) t,
+    ];
+  }
+
+  /// 기구 고르기: 종류가 다르면 종류부터 바꾸고 그 기구로.
+  Future<void> setGear(DayPlan plan, PlannedExercise pe, EquipmentType type, String machine) async {
+    final i = plan.exercises.indexOf(pe);
+    if (i < 0) return;
+    if (type != pe.equipmentType) await setEquipmentType(plan, pe, type);
+    await setMachine(plan, plan.exercises[i], machine);
   }
 
   /// 그 날 루틴 무게만 다시 맞추기. 바뀐 운동 수.
@@ -3339,12 +3383,13 @@ class AppState extends ChangeNotifier {
         cur.workingWeight = baseline;
       }
       // 같은 종류 기구가 여러 대: 이 기구에서의 무게를 기준으로 판정(처음 쓰는 기구면 오늘 처방 무게).
-      if (pe.machine != null && ex.loadType.perMachine) {
-        final mw = cur.machineWeights[pe.machine!];
+      if (pe.machine != null) {
+        final mw = cur.machineWeights[pe.equipmentType.weightKey(pe.machine)];
         if (mw != null && mw > 0) {
           cur.workingWeight = mw;
-        } else if (baseline > 0) {
-          cur.workingWeight = baseline;
+        } else if (baseline > 0 && pe.equipmentType.perMachine) {
+          // 주의 부위라 60%로 낮춘 처방이면 되돌려서 기준을 잡는다(안 그러면 할 때마다 60%씩 줄어든다).
+          cur.workingWeight = (pe.note ?? '').contains('주의 · 가볍게') ? LoadEstimator.roundTo(baseline / 0.6, ex.loadType.increment) : baseline;
         }
       }
       // 술자리·디로드로 일부러 낮춘 날도 '가벼운 날'로 쳐서 기준 무게를 깎지 않는다.
@@ -3938,7 +3983,9 @@ class AppState extends ChangeNotifier {
             note: '내 고정 세트 · ${f.name}',
             personal: partner,
             machine: base.machine,
-          )..fromSet = f.id);
+          )
+            ..fromSet = f.id
+            ..grip = base.grip);
         }
         p.setsApplied[f.id] = f.signature;
         changed = true;
@@ -4445,7 +4492,7 @@ class AppState extends ChangeNotifier {
     return {
       for (final pe in exercises)
         if (exerciseById(pe.exerciseId) case final ex?)
-          pe.exerciseId: pp.weightFor(pe.exerciseId, pe.machine) ?? est.initialWeight(ex, pe.sets.isEmpty ? 10 : pe.topSet.targetReps),
+          pe.exerciseId: pp.weightFor(pe.exerciseId, pe.equipmentType.weightKey(pe.machine)) ?? est.initialWeight(ex, pe.sets.isEmpty ? 10 : pe.topSet.targetReps),
     };
   }
 
@@ -4838,7 +4885,7 @@ class AppState extends ChangeNotifier {
                   ),
             ],
             note: '${source.date.month}/${source.date.day} 루틴 그대로',
-          ),
+          )..grip = e.grip,
     ]..removeWhere((e) => e.sets.isEmpty);
     if (exercises.isEmpty) return null;
     final title = '${source.displayTitle.split(' · ').first} (${source.date.month}/${source.date.day} 복사)';
@@ -4909,7 +4956,7 @@ class AppState extends ChangeNotifier {
       final prog = progress[ex.id];
       final ms = machinesHere[eq] ?? const <String>[];
       final machine = ms.length < 2 ? null : (prog?.lastMachine != null && ms.contains(prog!.lastMachine) ? prog.lastMachine : ms.first);
-      final mw = machine == null || !ex.loadType.perMachine ? null : prog?.machineWeights[machine];
+      final mw = machine == null ? null : prog?.machineWeights[eq.weightKey(machine)];
       var weight = (mw != null && mw > 0)
           ? mw
           : (prog != null && prog.workingWeight > 0)

@@ -154,7 +154,8 @@ class Progression {
         if (w <= 0 || r <= 0) continue;
         converted = max(converted, w * (1 + r / 30) / (1 + current.targetReps / 30));
       }
-      converted = LoadEstimator.roundTo(converted, step);
+      // 횟수까지 넘겼어도 실제로 든 무게에서 2단위까지만.
+      converted = min(LoadEstimator.roundTo(converted, step), maxDoneWeight + step * 2);
     }
 
     if (heavier && converted > 0) {
@@ -205,7 +206,7 @@ class Progression {
     // 같은 종류 기구가 여러 대인 헬스장: 이 기구에서의 무게로 따로 기억.
     final m = planned.machine;
     if (m != null) {
-      current.machineWeights[m] = current.workingWeight;
+      current.machineWeights[planned.equipmentType.weightKey(m)!] = current.workingWeight;
       current.lastMachine = m;
     }
     return ProgressionResult(current, msg);

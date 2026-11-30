@@ -1079,19 +1079,14 @@ class _ExerciseCard extends StatelessWidget {
               if (exerciseById(id) case final g? when g.canDoWith(avail) && gripFor(id, pe.equipmentType) != null) id,
           ]
         : const <String>[];
-    // 같은 동작을 다른 도구로(고블릿 스쿼트: 덤벨 ↔ 케틀벨). 시작 전에만.
-    // 그 도구를 주는 기구가 위 기구 목록에 이미 다 있으면(멀티스테이션의 랫풀다운 등) 도구로는 따로 안 보인다.
-    final byType = state.machinesForPlan(plan);
-    final types = editable && !pe.anyCompleted && !plan.isFinished && !isCardio
-        ? [
-            for (final t in ex.equipment)
-              if (avail.contains(t) &&
-                  (t == pe.equipmentType || (byType[t] ?? const <String>[]).isEmpty || !(byType[t]!).every(machines.contains)))
-                t,
-          ]
-        : const <EquipmentType>[];
+    // 시작 전엔 할 수 있는 기구를 종류와 상관없이 한 목록으로, 끝난 뒤엔 같은 종류 안에서만.
+    final open = editable && !pe.anyCompleted && !plan.isFinished && !isCardio;
+    final gear = open ? state.gearChoices(plan, pe) : [for (final m in machines) (pe.equipmentType, m)];
+    final tools = open ? state.toolChoices(plan, pe) : const <EquipmentType>[];
+    final baseGrip = gripFor(pe.exerciseId, pe.equipmentType);
+    final handles = open && baseGrip != null ? (gripOptions[pe.exerciseId] ?? const <String>[]) : const <String>[];
     final frogs = grips.isEmpty ? const <(String, String)>[] : [for (final f in frogGripsFor(pe.exerciseId)) if (exerciseById(f.$2)?.canDoWith(avail) ?? false) f];
-    final pickable = machines.length >= 2 || grips.length >= 2 || types.length >= 2;
+    final pickable = gear.length + tools.length >= 2 || grips.length >= 2 || handles.length >= 2;
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
@@ -1136,13 +1131,13 @@ class _ExerciseCard extends StatelessWidget {
                           Text('나는 이번엔 빼요 · ${plan.partnerName}는 그대로', style: text.bodySmall?.copyWith(color: cs.secondary)),
                         InkWell(
                           // 같은 종류 기구가 여러 대면 눌러서 실제로 쓴 기구를 고른다(기구마다 무게를 따로 기억).
-                          onTap: pickable ? () => _pickMachine(context, state, machines, grips, types, frogs) : null,
+                          onTap: pickable ? () => _pickMachine(context, state, gear, grips, tools, frogs, handles) : null,
                           child: Row(children: [
                             Icon(isBw ? Icons.accessibility_new : Icons.fitness_center, size: 14, color: cs.primary),
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                [state.equipmentLabelFor(plan, pe.equipmentType, pe: pe), pe.grip ?? gripFor(pe.exerciseId, pe.equipmentType)].nonNulls.join(' · '),
+                                [state.equipmentLabelFor(plan, pe.equipmentType, pe: pe), if (baseGrip != null) pe.grip ?? baseGrip].join(' · '),
                                 style: text.bodyMedium?.copyWith(color: cs.primary, fontWeight: FontWeight.w600),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -1401,43 +1396,39 @@ class _ExerciseCard extends StatelessWidget {
   }
 
   /// 같은 종류 기구가 여러 대일 때 실제로 쓰는(쓴) 기구 고르기.
-  Future<void> _pickMachine(BuildContext context, AppState state, List<String> machines, [List<String> grips = const [], List<EquipmentType> types = const [], List<(String, String)> frogs = const []]) async {
+  Future<void> _pickMachine(BuildContext context, AppState state, List<(EquipmentType, String)> gear, List<String> grips, List<EquipmentType> tools,
+      List<(String, String)> frogs, List<String> handles) async {
     final current = state.equipmentLabelFor(plan, pe.equipmentType, pe: pe);
     final prog = state.progress[pe.exerciseId];
     final f = state.weightFactor(plan, pe.equipmentType, pe: pe);
     final done = pe.anyCompleted || plan.isFinished;
+    final showGear = gear.length + tools.length >= 2;
+    final baseGrip = gripFor(pe.exerciseId, pe.equipmentType);
     final picked = await showDialog<String>(
       context: context,
       builder: (c) => SimpleDialog(
-        title: Text(done ? '실제로 한 기구' : machines.length < 2 && grips.length >= 2 ? '어느 손잡이로 할까요?' : '어느 기구로 할까요?'),
+        title: Text(done ? '실제로 한 기구' : !showGear ? '어느 손잡이로 할까요?' : '어느 기구로 할까요?'),
         children: [
-          if (machines.length >= 2) Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-            child: Text(
-              done
-                  ? '기록을 고른 기구로 옮겨요. 기구마다 레버 비율이 달라 무게를 따로 기억해요.'
-                  : '기구마다 무게 느낌이 달라서 무게를 따로 기억해요. 고르면 그 기구 기록으로 무게가 바뀌어요.',
-              style: const TextStyle(fontSize: 12),
+          if (showGear) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(
+                done ? '기록을 고른 기구로 옮겨요.' : '머신·케이블은 기구마다 무게를 따로 기억해요. 바벨·덤벨은 하나로 봐요.',
+                style: const TextStyle(fontSize: 12),
+              ),
             ),
-          ),
-          if (machines.length >= 2)
-          for (final m in machines)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(c, m),
-              child: Row(children: [
-                Icon(m == current ? Icons.radio_button_checked : Icons.radio_button_off, size: 20),
-                const SizedBox(width: 10),
-                Expanded(child: Text(m)),
-                if (prog?.machineWeights[m] case final w?)
-                  Text('${_fmt(w * f)}kg', style: Theme.of(c).textTheme.bodySmall),
-              ]),
-            ),
-          if (types.length >= 2) ...[
-            const Padding(
-              padding: EdgeInsets.fromLTRB(24, 0, 24, 4),
-              child: Text('도구 — 바꾸면 무게를 그 도구 눈금에 맞춰요.', style: TextStyle(fontSize: 12)),
-            ),
-            for (final t in types)
+            for (var k = 0; k < gear.length; k++)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(c, 'gear:$k'),
+                child: Row(children: [
+                  Icon(gear[k].$1 == pe.equipmentType && gear[k].$2 == current ? Icons.radio_button_checked : Icons.radio_button_off, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(gear[k].$2)),
+                  if (gear[k].$1 == pe.equipmentType && pe.equipmentType.perMachine)
+                    if (prog?.machineWeights[gear[k].$2] case final w?) Text('${_fmt(w * f)}kg', style: Theme.of(c).textTheme.bodySmall),
+                ]),
+              ),
+            for (final t in tools)
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(c, 'type:${t.name}'),
                 child: Row(children: [
@@ -1447,9 +1438,24 @@ class _ExerciseCard extends StatelessWidget {
                 ]),
               ),
           ],
+          if (handles.length >= 2) ...[
+            Padding(
+              padding: EdgeInsets.fromLTRB(24, showGear ? 12 : 0, 24, 4),
+              child: const Text('손잡이 — 다음에도 그 손잡이로 나와요. 무게는 그대로예요.', style: TextStyle(fontSize: 12)),
+            ),
+            for (final h in handles)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(c, 'handle:$h'),
+                child: Row(children: [
+                  Icon((pe.grip ?? baseGrip) == h ? Icons.radio_button_checked : Icons.radio_button_off, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(h)),
+                ]),
+              ),
+          ],
           if (grips.length >= 2) ...[
             Padding(
-              padding: EdgeInsets.fromLTRB(24, machines.length >= 2 ? 12 : 0, 24, 4),
+              padding: EdgeInsets.fromLTRB(24, showGear ? 12 : 0, 24, 4),
               child: const Text('손잡이(바) — 바꾸면 그 손잡이 기록으로 무게를 다시 잡아요.', style: TextStyle(fontSize: 12)),
             ),
             for (final id in grips)
@@ -1490,7 +1496,13 @@ class _ExerciseCard extends StatelessWidget {
       if (f.$1 != pe.grip || f.$2 != pe.exerciseId) await state.setGrip(plan, pe, f.$2, f.$1);
       return;
     }
-    await state.setMachine(plan, pe, picked);
+    if (picked.startsWith('handle:')) {
+      final h = picked.substring(7);
+      await state.setGrip(plan, pe, pe.exerciseId, h == baseGrip ? null : h);
+      return;
+    }
+    final g = gear[int.parse(picked.substring(5))];
+    await state.setGear(plan, pe, g.$1, g.$2);
   }
 
   Future<void> _swap(BuildContext context, AppState state, Exercise ex) async {

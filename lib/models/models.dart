@@ -183,6 +183,30 @@ enum EquipmentType {
 
   static EquipmentType parse(String v) =>
       EquipmentType.values.firstWhere((e) => e.name == v);
+
+  /// 바벨을 그대로 드는 랙·벤치. 어느 랙이든 같은 바벨 무게다.
+  bool get _barbellLike => const {
+        EquipmentType.barbell,
+        EquipmentType.fixedBarbell,
+        EquipmentType.squatRack,
+        EquipmentType.halfRack,
+        EquipmentType.flatBench,
+        EquipmentType.inclineBench,
+        EquipmentType.declineBench,
+      }.contains(this);
+
+  /// 기구(레버 비율·도르래·스미스 바)마다 무게 느낌이 달라 기구별로 무게를 따로 기억하는 종류.
+  /// 프리웨이트·랙·벤치는 브랜드가 달라도 같은 무게라 하나로 본다.
+  bool get perMachine => category != EquipmentCategory.freeWeight && !_barbellLike;
+
+  /// 무게를 기억할 이름. 머신·케이블·스미스는 그 기구 이름, 프리웨이트는 종류 하나로.
+  String? weightKey(String? machine) => machine == null
+      ? null
+      : perMachine
+          ? machine
+          : _barbellLike
+              ? EquipmentType.barbell.label
+              : label;
 }
 
 /// 중량 종류. 무게 증감 단위를 정할 때 사용한다.
@@ -195,10 +219,6 @@ enum LoadType {
   cardio(0);
 
   const LoadType(this.increment);
-
-  /// 기구(레버 비율·도르래)마다 무게 느낌이 달라 기구별로 무게를 따로 기억하는 종류.
-  /// 바벨·덤벨은 랙·벤치가 달라도 같은 무게라 하나로 본다.
-  bool get perMachine => this == LoadType.machine || this == LoadType.cable;
 
   /// 한 번에 올리거나 내리는 최소 단위(kg). 덤벨은 한 손 기준.
   final double increment;
