@@ -170,9 +170,12 @@ Future<void> shareRoutine(BuildContext context, DayPlan plan) async {
 /// 하루 계획 상세. 오늘 화면과 달력 상세에서 공용으로 쓴다.
 /// 세트 체크, 횟수/무게 수정, 세트 추가, 운동 교체/삭제, 완료 처리.
 class DayPlanView extends StatelessWidget {
-  const DayPlanView({super.key, required this.plan, this.editable = true, bool? logging})
+  const DayPlanView({super.key, required this.plan, this.editable = true, bool? logging, this.top = const []})
       : logging = logging ?? editable;
   final DayPlan plan;
+
+  /// 목록 맨 위에 붙여 같이 스크롤되는 위젯(오늘 화면의 이번 주 달력 등).
+  final List<Widget> top;
 
   /// 운동 교체/제외/세트 추가/부위 바꾸기 허용.
   final bool editable;
@@ -206,6 +209,7 @@ class DayPlanView extends StatelessWidget {
     // 운동 목록이 스크롤 주체(ReorderableListView)여야 손잡이를 끌어 화면 끝에 대면 자동으로 스크롤된다.
     // 위·아래 내용은 header/footer 로 붙인다.
     final head = <Widget>[
+        ...top,
         _Header(plan: plan),
         AwakenBanner(plan: plan),
         DeloadBanner(plan: plan),

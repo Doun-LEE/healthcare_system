@@ -25,6 +25,7 @@ class TodayScreen extends StatelessWidget {
     const wd = ['월', '화', '수', '목', '금', '토', '일'];
 
     final working = plan != null && plan.isStarted && !plan.isFinished;
+    final scrolls = plan != null && !plan.isRest && !state.needsGymPick(plan);
     return Scaffold(
       endDrawer: plan == null || plan.isRest || plan.exercises.isEmpty ? null : PlanOverviewDrawer(plan: plan),
       drawerEdgeDragWidth: 36,
@@ -63,17 +64,21 @@ class TodayScreen extends StatelessWidget {
       ),
       body: Column(
         children: [
-          // 운동 중엔 이번 주 달력·문구를 숨겨 루틴을 길게 본다(달력은 ⋮ 메뉴·홈에서).
-          if (!working) const WeekStrip(),
+          // 루틴이 있으면 이번 주 달력·문구는 목록 맨 위에 붙여 같이 스크롤(내리면 사라져 루틴이 길게 보인다).
+          // 운동 중엔 아예 숨긴다(달력은 ⋮ 메뉴·홈에서).
+          if (!scrolls) const WeekStrip(),
           const InboxBanner(),
           const GymUpdateBanner(),
-          if (!working) ThemedQuoteBanner(date: now, plan: plan),
+          if (!scrolls) ThemedQuoteBanner(date: now, plan: plan),
           Expanded(
             child: plan == null
                 ? _Empty(user: user)
                 : state.needsGymPick(plan)
                     ? PlanComposition(plan: plan, date: plan.date, pickNow: true)
-                    : DayPlanView(plan: plan),
+                    : DayPlanView(plan: plan, top: [
+                        if (!working) const WeekStrip(),
+                        if (!working) ThemedQuoteBanner(date: now, plan: plan),
+                      ]),
           ),
         ],
       ),
