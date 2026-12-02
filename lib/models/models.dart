@@ -1680,6 +1680,9 @@ class ExerciseProgress {
   /// 마지막으로 쓴 손잡이(프로그 그립 등). 다음 처방에도 그 손잡이로.
   String? lastGrip;
 
+  /// 지난번에 한쪽씩(좌우 각각) 했는지. 다음 처방도 한쪽씩으로.
+  bool lastOneSide = false;
+
   final String exerciseId;
 
   /// 본 세트(가장 무거운 세트) 기준 작업 중량.
@@ -1726,6 +1729,7 @@ class ExerciseProgress {
         if (machineWeights.isNotEmpty) 'machineWeights': machineWeights,
         if (lastMachine != null) 'lastMachine': lastMachine,
         if (lastGrip != null) 'lastGrip': lastGrip,
+        if (lastOneSide) 'oneSide': true,
       };
 
   factory ExerciseProgress.fromJson(Map<String, dynamic> j) =>
@@ -1744,7 +1748,9 @@ class ExerciseProgress {
         lastSets: [for (final e in (j['lastSets'] as List?) ?? const []) SetRecord.fromJson(Map<String, dynamic>.from(e as Map))],
         machineWeights: {for (final e in ((j['machineWeights'] as Map?) ?? const {}).entries) e.key as String: (e.value as num).toDouble()},
         lastMachine: j['lastMachine'] as String?,
-      )..lastGrip = j['lastGrip'] as String?;
+      )
+        ..lastGrip = j['lastGrip'] as String?
+        ..lastOneSide = (j['oneSide'] as bool?) ?? false;
 }
 
 /// 한 세트의 실제 수행(무게·횟수)과 그때 목표 횟수.

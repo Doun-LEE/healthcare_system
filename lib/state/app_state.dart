@@ -618,6 +618,34 @@ class AppState extends ChangeNotifier {
 
   /// 워밍업에서 실제로 든 무게(체크한 세트)를 운동별로 기억하고,
   /// 아직 시작 안 한 오늘·앞날 워밍업도 그 무게로 맞춘다.
+  /// 운동별로 지난번에 한쪽씩 했는지 기억하고, 바뀌었으면 아직 시작 안 한 오늘·앞날 그 운동도 맞춘다.
+  void _learnOneSide() {
+    final plans = [...myPlans]..sort((a, b) => a.date.compareTo(b.date));
+    final last = <String, bool>{};
+    for (final p in plans) {
+      for (final e in p.exercises) {
+        if (!e.warmup && e.anyCompleted) last[e.exerciseId] = e.oneSide;
+      }
+    }
+    final changed = <String, bool>{};
+    for (final e in last.entries) {
+      final pr = progress[e.key];
+      if (pr == null || pr.lastOneSide == e.value) continue;
+      pr.lastOneSide = e.value;
+      changed[e.key] = e.value;
+    }
+    if (changed.isEmpty) return;
+    for (final p in plans) {
+      if (p.date.isBefore(today) || p.isFinished || p.isStarted) continue;
+      for (final e in p.exercises) {
+        final v = changed[e.exerciseId];
+        final ex = exerciseById(e.exerciseId);
+        if (v == null || e.warmup || e.anyCompleted || ex == null || !canDoOneSide(ex)) continue;
+        e.oneSide = v;
+      }
+    }
+  }
+
   void _learnWarmups() {
     final u = currentUser;
     if (u == null) return;
@@ -653,6 +681,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _save() async {
     _learnWarmups();
+    _learnOneSide();
     _awakenCatchUp();
     _applyFixedSets();
     _syncAllAlcohol();
@@ -2818,6 +2847,7 @@ class AppState extends ChangeNotifier {
       note: personal ? '개인 추가 · 파트너에게 안 보냄' : '직접 추가',
       personal: personal,
       machine: base.machine,
+      oneSide: base.oneSide,
     )..grip = base.grip;
     // 같은 구역(웨이트/복근/유산소)의 마지막 뒤에 넣는다.
     final sec = SessionGenerator.sectionOf(planned);
@@ -3989,6 +4019,7 @@ class AppState extends ChangeNotifier {
             note: '내 고정 세트 · ${f.name}',
             personal: partner,
             machine: base.machine,
+            oneSide: base.oneSide,
           )
             ..fromSet = f.id
             ..grip = base.grip);

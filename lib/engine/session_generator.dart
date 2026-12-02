@@ -731,7 +731,9 @@ class SessionGenerator {
       sets: setScheme(ex, prog, sets, reps, weight, step, straight: careful.isNotEmpty),
       note: note,
       machine: machine,
-    )..grip = prog?.lastGrip != null && gripFor(ex.id, equipment) != null ? prog!.lastGrip : null;
+    )
+      ..grip = prog?.lastGrip != null && gripFor(ex.id, equipment) != null ? prog!.lastGrip : null
+      ..oneSide = (prog?.lastOneSide ?? false) && canDoOneSide(ex);
   }
 
   /// 세트별 무게·횟수 배치. [top]은 본 세트 무게, [reps]는 본 세트 횟수.
