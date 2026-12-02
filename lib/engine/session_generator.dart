@@ -177,19 +177,32 @@ class SessionGenerator {
     EquipmentType? lastEquipment;
 
     final maxExercises = max(_maxExercises(strengthGroups.length), picked.length);
+    // 등·가슴·하체·어깨가 메인인 날은 팔·복근을 보조로: 메인 부위에 운동을 더 주고, 남는 시간도 메인부터 채운다.
+    const small = {MuscleGroup.arms, MuscleGroup.abs};
+    final hasMain = strengthGroups.any((g) => !small.contains(g)) && strengthGroups.any(small.contains);
+    int quota(MuscleGroup g) => !hasMain ? perGroup : small.contains(g) ? max(1, perGroup - 1) : perGroup + 1;
+    final order = hasMain
+        ? [...strengthGroups.where((g) => !small.contains(g)), ...strengthGroups.where(small.contains)]
+        : strengthGroups;
     int countOf(MuscleGroup g) => picked.where((p) => p.effectiveGroup == g).length;
 
     // 0차: 시간이 모자라도 그 날 부위는 하나씩은 꼭 넣는다(세트를 2개까지 줄여서라도).
     // 1차: 부위별 할당 수까지. 2차: 남는 시간이 있으면 보조 운동으로 채운다.
     for (var round = 0; round < 3; round++) {
-      for (final g in strengthGroups) {
+      for (final g in round == 0 ? strengthGroups : order) {
         final already = countOf(g);
-        final want = switch (round) { 0 => already == 0 ? 1 : 0, 1 => perGroup - already, _ => already >= perGroup + 1 ? 0 : 1 };
+        final want = switch (round) {
+          0 => already == 0 ? 1 : 0,
+          1 => quota(g) - already,
+          _ => (hasMain && small.contains(g)) || already >= quota(g) + 1 ? 0 : 1,
+        };
         var added = 0;
         while (added < want && picked.length < maxExercises) {
           final candidate = _best(g, picked, usedEmphasis, lastEquipment, strengthGroups);
           if (candidate == null) break;
-          final planned = _plan(candidate);
+          var planned = _plan(candidate);
+          // 보조 부위 운동은 3세트까지(메인 부위 세트를 뺏지 않게).
+          if (hasMain && small.contains(g) && planned.sets.length > 3) planned = planned.copyWith(sets: planned.sets.take(3).toList());
           final cost = _costSec(planned, candidate);
           if (usedSec + cost > strengthBudget) {
             // 시간이 없으면 세트 수를 줄여서라도 한 번 시도. 첫 운동은 최소 2세트로라도 넣는다.
