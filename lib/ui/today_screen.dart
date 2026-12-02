@@ -24,6 +24,7 @@ class TodayScreen extends StatelessWidget {
     final now = state.today;
     const wd = ['월', '화', '수', '목', '금', '토', '일'];
 
+    final working = plan != null && plan.isStarted && !plan.isFinished;
     return Scaffold(
       endDrawer: plan == null || plan.isRest || plan.exercises.isEmpty ? null : PlanOverviewDrawer(plan: plan),
       drawerEdgeDragWidth: 36,
@@ -62,10 +63,11 @@ class TodayScreen extends StatelessWidget {
       ),
       body: Column(
         children: [
-          const WeekStrip(),
+          // 운동 중엔 이번 주 달력·문구를 숨겨 루틴을 길게 본다(달력은 ⋮ 메뉴·홈에서).
+          if (!working) const WeekStrip(),
           const InboxBanner(),
           const GymUpdateBanner(),
-          ThemedQuoteBanner(date: now, plan: plan),
+          if (!working) ThemedQuoteBanner(date: now, plan: plan),
           Expanded(
             child: plan == null
                 ? _Empty(user: user)
