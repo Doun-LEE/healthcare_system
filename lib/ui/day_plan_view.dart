@@ -926,14 +926,19 @@ Future<void> addExerciseDialog(BuildContext context, DayPlan plan) async {
   MuscleGroup? group;
   String? kind; // 맨몸·프리·머신·케이블·유산소
   var personal = plan.partnerName != null;
-  final picked = await showAppSheet<(Exercise, bool)>(
+  final picked = await showAppSheet<(Exercise, bool, EquipmentType?)>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (c) => StatefulBuilder(builder: (c, setState) {
       final available = state.availableFor(plan);
-      EquipmentType eqOf(Exercise e) => e.canDoWith(available) ? e.pickEquipment(available) : e.equipment.first;
+      // 검색어에 기구 이름(스미스 등)이 있으면 그 기구로.
+      EquipmentType? named(Exercise e) {
+        final t = equipmentNamedIn(e, query);
+        return t != null && available.contains(t) ? t : null;
+      }
+      EquipmentType eqOf(Exercise e) => named(e) ?? (e.canDoWith(available) ? e.pickEquipment(available) : e.equipment.first);
       final list = exerciseCatalog
           .where((e) => group == null || e.group == group)
           .where((e) => kind == null || _equipKind(eqOf(e)) == kind)
@@ -952,7 +957,7 @@ Future<void> addExerciseDialog(BuildContext context, DayPlan plan) async {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
             child: TextField(
               autofocus: true,
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: '운동 이름·부위 검색'),
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: '운동 이름·부위 검색 (예: 스미스 스쿼트)'),
               onChanged: (v) => setState(() => query = v),
             ),
           ),
@@ -1033,12 +1038,12 @@ Future<void> addExerciseDialog(BuildContext context, DayPlan plan) async {
                   leading: Opacity(opacity: can ? 1 : 0.45, child: ExerciseThumb(exerciseId: e.id, type: eqOf(e), size: 44)),
                   title: Text(e.name, style: can ? null : TextStyle(color: Theme.of(c).colorScheme.onSurfaceVariant)),
                   subtitle: Text(
-                    '${e.group.label} · ${e.emphasis.take(2).join(' · ')}${can ? (added ? ' · ${dayGym?.name ?? ''}에 기구 추가됨' : '') : ' · 보유 기구 없음'}',
+                    '${named(e) != null ? '${named(e)!.label}로 · ' : ''}${e.group.label} · ${e.emphasis.take(2).join(' · ')}${can ? (added ? ' · ${dayGym?.name ?? ''}에 기구 추가됨' : '') : ' · 보유 기구 없음'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   trailing: trailing,
-                  onTap: can ? () => Navigator.pop(c, (e, personal)) : null,
+                  onTap: can ? () => Navigator.pop(c, (e, personal, named(e))) : null,
                 );
               },
             ),
@@ -1048,7 +1053,7 @@ Future<void> addExerciseDialog(BuildContext context, DayPlan plan) async {
     }),
   );
   if (picked == null || !context.mounted) return;
-  await state.addExercise(plan, picked.$1, personal: picked.$2);
+  await state.addExercise(plan, picked.$1, personal: picked.$2, equipment: picked.$3);
 }
 
 class _ExerciseCard extends StatelessWidget {

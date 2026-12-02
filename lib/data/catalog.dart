@@ -1017,7 +1017,7 @@ const List<Exercise> exerciseCatalog = [
   ),
   Exercise(
     id: 'bb_stiff_deadlift', name: '바벨 스티프 레그 데드리프트', group: MuscleGroup.legs,
-    emphasis: ['햄스트링', '둔근', '등 하부'], equipment: [EquipmentType.barbell],
+    emphasis: ['햄스트링', '둔근', '등 하부'], equipment: [EquipmentType.barbell, EquipmentType.smithMachine],
     loadType: LoadType.barbell, refLift: RefLift.deadlift, ratio: 0.6,
     compound: true, repRange: [8, 12], priority: 2,
     description: '루마니안보다 무릎을 더 펴고 햄스트링을 길게 늘린다. 무게는 가볍게.',
@@ -2559,8 +2559,24 @@ bool exerciseMatches(Exercise e, String query) {
   final hay = [e.name, ...?exerciseAliases[e.id], ...e.emphasis, e.group.label].map(_norm).toList();
   final whole = _norm(q);
   if (hay.any((h) => h.contains(whole))) return true;
-  final tokens = q.split(RegExp(r'\s+')).map(_norm).where((t) => t.isNotEmpty);
-  return tokens.every((t) => hay.any((h) => h.contains(t)));
+  final tokens = q.split(RegExp(r'\s+')).map(_norm).where((t) => t.isNotEmpty).toList();
+  final gear = [for (final t in e.equipment) if (t != EquipmentType.bodyweight) ...[t.label, ...t.aliases].map(_norm)];
+  return tokens.every((t) => hay.any((h) => h.contains(t))) ||
+      (tokens.length > 1 &&
+          tokens.any((t) => t.length >= 2 && gear.any((g) => g.contains(t))) &&
+          tokens.every((t) => hay.any((h) => h.contains(t)) || (t.length >= 2 && gear.any((g) => g.contains(t)))));
+}
+
+/// 검색어에 기구 이름이 들어 있으면 그 기구('스미스 스쿼트' → 스미스 머신). 이 운동이 그 기구로 될 때만.
+EquipmentType? equipmentNamedIn(Exercise e, String query) {
+  final hay = [e.name, ...?exerciseAliases[e.id]].map(_norm).toList();
+  for (final tok in query.trim().split(RegExp(r'\s+')).map(_norm)) {
+    if (tok.length < 2 || hay.any((h) => h.contains(tok))) continue;
+    for (final t in e.equipment) {
+      if (t != EquipmentType.bodyweight && [t.label, ...t.aliases].map(_norm).any((g) => g.contains(tok))) return t;
+    }
+  }
+  return null;
 }
 
 

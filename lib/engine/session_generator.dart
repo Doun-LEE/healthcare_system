@@ -782,7 +782,7 @@ class SessionGenerator {
       final ex = exerciseById(p.exerciseId);
       if (ex == null) continue;
       if (ex.loadType == LoadType.cardio) {
-        sec += p.sets.first.targetReps * 60 + 60;
+        sec += p.sets.fold<int>(0, (a, s) => a + s.effectiveReps) * 60 + 60;
         continue;
       }
       sec += _transitionSec;

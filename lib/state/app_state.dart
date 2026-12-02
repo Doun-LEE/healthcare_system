@@ -2592,6 +2592,10 @@ class AppState extends ChangeNotifier {
     if (level != null) s.doneLevel = level;
     if (completed != null) s.completed = completed;
     if (completed == true && plan.startedAt == null) plan.startedAt = DateTime.now();
+    // 유산소 시간을 바꾸면 예상 시간도 다시.
+    if (reps != null && exerciseById(ex.exerciseId)?.loadType == LoadType.cardio) {
+      plan.estimatedMinutes = SessionGenerator.estimateMinutes(plan.exercises);
+    }
     await _save();
   }
 
@@ -2800,10 +2804,10 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
-  Future<PlannedExercise?> addExercise(DayPlan plan, Exercise ex, {bool personal = false}) async {
+  Future<PlannedExercise?> addExercise(DayPlan plan, Exercise ex, {bool personal = false, EquipmentType? equipment}) async {
     final u = currentUser;
     if (u == null || plan.isFinished) return null;
-    final base = _planSingle(ex, u, plan);
+    final base = _planSingle(ex, u, plan, equipment);
     _markCustom(plan);
     _bumpPref(u, ex.id, 0.5);
     final planned = PlannedExercise(
@@ -3088,10 +3092,12 @@ class AppState extends ChangeNotifier {
     await resyncPartnerDay(plan);
   }
 
-  PlannedExercise _planSingle(Exercise ex, UserProfile u, [DayPlan? plan]) {
+  PlannedExercise _planSingle(Exercise ex, UserProfile u, [DayPlan? plan, EquipmentType? prefer]) {
+    // [prefer]: 그 기구로(스미스로 스쿼트 등). 같은 운동의 다른 기구는 빼고 처방한다.
+    final others = prefer == null ? const <EquipmentType>{} : {for (final t in ex.equipment) if (t != prefer) t};
     final gen = SessionGenerator(SessionRequest(
       groups: [ex.group],
-      available: {...availableFor(plan), ...ex.equipment},
+      available: prefer == null ? {...availableFor(plan), ...ex.equipment} : {...availableFor(plan).difference(others), prefer},
       progress: progress,
       profile: u,
       minutesBudget: 120,

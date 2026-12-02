@@ -277,7 +277,7 @@ class _OrderRow extends StatelessWidget {
     final all = pe.allCompleted && pe.sets.isNotEmpty;
     final isCardio = ex?.loadType == LoadType.cardio;
     final amount = isCardio
-        ? '${pe.sets.fold<int>(0, (a, s) => a + s.targetReps)}분'
+        ? '${pe.sets.fold<int>(0, (a, s) => a + s.effectiveReps)}분'
         : '${pe.sets.length}세트';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
