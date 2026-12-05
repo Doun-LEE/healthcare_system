@@ -59,6 +59,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // 운동 중에 다른 앱을 쓰다 오면 폰이 앱을 닫았다 다시 켤 수 있다. 그때도 홈 말고 오늘(루틴)로.
+    final p = context.read<AppState>().todayPlan;
+    if (p != null && p.isStarted && !p.isFinished) _index = 1;
     // 파트너 요청/루틴 제안은 앱을 열 때, 돌아올 때, 그리고 2분마다 확인한다.
     WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
     _inboxTimer = Timer.periodic(const Duration(minutes: 2), (_) => _refresh());
