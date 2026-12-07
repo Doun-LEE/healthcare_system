@@ -1318,6 +1318,12 @@ class PlannedExercise {
   /// 기본 손잡이 대신 고른 손잡이(프로그 그립 등). null이면 운동 기본 손잡이.
   String? grip;
 
+  /// 앞서 한 운동 피로로 덜어 낸 %(0이면 없음, -1이면 직접 고쳐서 더는 안 건드림).
+  int fatiguePct = 0;
+
+  /// 피로를 덜기 전 세트별 무게(되돌릴 때). 덜지 않았으면 null.
+  List<double>? fresh;
+
   /// 유산소 세부 기록(거리·페이스·심박·케이던스 등). 워치·앱 기록 사진에서 읽어 온다.
   CardioStats? cardio;
 
@@ -1343,6 +1349,8 @@ class PlannedExercise {
         if (machine != null) 'machine': machine,
         if (fromSet != null) 'fromSet': fromSet,
         if (grip != null) 'grip': grip,
+        if (fatiguePct != 0) 'fatigue': fatiguePct,
+        if (fresh != null) 'fresh': fresh,
       };
 
   factory PlannedExercise.fromJson(Map<String, dynamic> j) => PlannedExercise(
@@ -1363,7 +1371,9 @@ class PlannedExercise {
         machine: j['machine'] as String?,
       )
         ..fromSet = j['fromSet'] as String?
-        ..grip = j['grip'] as String?;
+        ..grip = j['grip'] as String?
+        ..fatiguePct = (j['fatigue'] as int?) ?? 0
+        ..fresh = (j['fresh'] as List?)?.map((e) => (e as num).toDouble()).toList();
 
   /// 같은 운동을 몇 가지만 바꾼 복사본.
   PlannedExercise copyWith({bool? personal, bool? skipMine, List<SetEntry>? sets, String? note, EquipmentType? equipmentType, bool clearMachine = false}) => PlannedExercise(
@@ -1547,7 +1557,7 @@ class DayPlan {
 
   /// 처방 외 추가로 완료한 세트 수(직접 추가한 세트 + 직접 추가한 운동의 세트).
   int get extraSetsDone => exercises.fold(
-      0, (a, e) => a + e.sets.where((s) => s.completed && (s.extra || e.note == '직접 추가')).length);
+      0, (a, e) => a + e.sets.where((s) => s.completed && (s.extra || (e.note ?? '').startsWith('직접 추가'))).length);
 
   double get completionRatio {
     final mine = exercises.where((e) => !e.skipMine);

@@ -1179,6 +1179,8 @@ class _ExerciseCard extends StatelessWidget {
                                   ? pe.note!
                                   : AppState.liveNote(pe.note!, state.progress[pe.exerciseId], plan.date),
                               style: text.bodySmall?.copyWith(color: pe.personal ? cs.secondary : cs.tertiary)),
+                        if (pe.fatiguePct > 0)
+                          Text('앞 운동 피로 반영 · 무게 −${pe.fatiguePct}%', style: text.bodySmall?.copyWith(color: cs.tertiary)),
                         if (plan.partnerName != null && !isCardio && _memberWeights(context, plan, pe).isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 2),

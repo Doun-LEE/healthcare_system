@@ -2,6 +2,7 @@
 library;
 
 import '../engine/alcohol.dart';
+import '../engine/fatigue.dart';
 import '../engine/plan_overview.dart';
 import '../engine/plateau.dart';
 import '../engine/training_style.dart';
@@ -618,6 +619,58 @@ class AppState extends ChangeNotifier {
 
   /// 워밍업에서 실제로 든 무게(체크한 세트)를 운동별로 기억하고,
   /// 아직 시작 안 한 오늘·앞날 워밍업도 그 무게로 맞춘다.
+  /// 운동 중인 오늘 루틴: 이미 체크한 운동들 때문에 지친 만큼, 아직 시작 안 한 운동 무게를 덜어 둔다.
+  /// 체크를 풀면 다시 원래 무게로. 사용자가 무게를 직접 고친 운동은 건드리지 않는다.
+  void _applyFatigue() {
+    for (final plan in myPlans) {
+      if (dateOnly(plan.date) != dateOnly(today) || plan.isFinished || plan.partnerName != null) continue;
+      final done = <(Exercise, int)>[
+        for (final e in plan.exercises)
+          if (!e.warmup && !e.skipMine && e.anyCompleted)
+            if (exerciseById(e.exerciseId) case final x?) (x, e.sets.where((s) => s.completed).length),
+      ];
+      final steps = stepForPlan(plan);
+      for (final pe in plan.exercises) {
+        if (pe.warmup || pe.anyCompleted || pe.fatiguePct < 0) continue;
+        final ex = exerciseById(pe.exerciseId);
+        if (ex == null || pe.sets.every((s) => s.targetWeight <= 0)) continue;
+        final step = steps[pe.equipmentType] ?? ex.loadType.increment;
+        double at(double w, int pct) => pct == 0 ? w : max(step, LoadEstimator.roundTo(w * (100 - pct) / 100, step));
+        // 앞서 덜어 둔 무게가 그대로인지(다른 곳에서 무게를 고쳤으면 손 뗀다).
+        final fresh = pe.fresh;
+        if (fresh != null) {
+          final same = fresh.length == pe.sets.length &&
+              [for (var i = 0; i < fresh.length; i++) (at(fresh[i], pe.fatiguePct) - pe.sets[i].targetWeight).abs() < 0.01].every((b) => b);
+          if (!same) {
+            pe.fresh = null;
+            pe.fatiguePct = -1;
+            continue;
+          }
+        }
+        final pct = Fatigue.percent(ex, done);
+        if (pct == pe.fatiguePct) continue;
+        final base = fresh ?? [for (final s in pe.sets) s.targetWeight];
+        for (var i = 0; i < pe.sets.length; i++) {
+          final s = pe.sets[i];
+          pe.sets[i] = SetEntry(
+            targetReps: s.targetReps,
+            targetWeight: s.targetWeight <= 0 ? s.targetWeight : at(base[i], pct),
+            doneReps: s.doneReps,
+            doneWeight: s.doneWeight,
+            completed: s.completed,
+            level: s.level,
+            doneLevel: s.doneLevel,
+            extra: s.extra,
+            speed: s.speed,
+            doneSpeed: s.doneSpeed,
+          );
+        }
+        pe.fatiguePct = pct;
+        pe.fresh = pct == 0 ? null : base;
+      }
+    }
+  }
+
   /// 운동별로 지난번에 한쪽씩 했는지 기억하고, 바뀌었으면 아직 시작 안 한 오늘·앞날 그 운동도 맞춘다.
   void _learnOneSide() {
     final plans = [...myPlans]..sort((a, b) => a.date.compareTo(b.date));
@@ -682,6 +735,7 @@ class AppState extends ChangeNotifier {
   Future<void> _save() async {
     _learnWarmups();
     _learnOneSide();
+    _applyFatigue();
     _awakenCatchUp();
     _applyFixedSets();
     _syncAllAlcohol();
@@ -2844,7 +2898,7 @@ class AppState extends ChangeNotifier {
       equipmentType: base.equipmentType,
       restSeconds: base.restSeconds,
       sets: base.sets,
-      note: personal ? '개인 추가 · 파트너에게 안 보냄' : '직접 추가',
+      note: [personal ? '개인 추가 · 파트너에게 안 보냄' : '직접 추가', ?RegExp(r'처음 하는 운동|마지막 수행 \d+일 전').firstMatch(base.note ?? '')?.group(0)].join(' · '),
       personal: personal,
       machine: base.machine,
       oneSide: base.oneSide,
@@ -3401,9 +3455,11 @@ class AppState extends ChangeNotifier {
       if (ex == null) continue;
       // 처음 하는 운동의 기준 무게. 컨디션으로 낮춘 날이면 배율을 되돌려 평소 무게로 잡는다.
       final top = pe.topSet;
+      // 앞 운동 피로로 덜어 둔 무게였으면 덜기 전 무게로.
+      final topW = pe.fresh != null && pe.fresh!.isNotEmpty ? pe.fresh!.reduce(max) : top.targetWeight;
       final baseline = plan.loadFactor > 0 && plan.loadFactor != 1.0
-          ? LoadEstimator.roundTo(top.targetWeight / plan.loadFactor, ex.loadType.increment)
-          : top.targetWeight;
+          ? LoadEstimator.roundTo(topW / plan.loadFactor, ex.loadType.increment)
+          : topW;
       final baseReps = plan.loadFactor < 0.85 && ex.loadType != LoadType.cardio && ex.loadType != LoadType.bodyweight
           ? top.targetReps - 2
           : top.targetReps;

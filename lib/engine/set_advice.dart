@@ -20,6 +20,17 @@ class SetAdvice {
 /// [step]은 기구 무게 한 칸, [factor]는 화면 표시 배율(한쪽/양쪽 기준), [unit]은 '회'·'초'.
 SetAdvice? adviseNextSet(Exercise ex, SetEntry done, SetEntry next,
     {required double step, double factor = 1, String unit = '회'}) {
+  final a = _advise(ex, done, next, step: step, factor: factor, unit: unit);
+  if (a == null) return null;
+  // 이미 적용했으면(다음 세트가 추천 그대로) 끈다.
+  if ((a.weight - next.effectiveWeight).abs() < 0.01 && a.reps == next.effectiveReps) return null;
+  // 올리자는 추천인데 다음 세트가 이미 더 무거우면 굳이 안 띄운다.
+  if (a.up && a.weight < next.effectiveWeight - 0.01) return null;
+  return a;
+}
+
+SetAdvice? _advise(Exercise ex, SetEntry done, SetEntry next,
+    {required double step, double factor = 1, String unit = '회'}) {
   if (ex.loadType == LoadType.cardio) return null;
   final w = done.effectiveWeight;
   final r = done.effectiveReps;
