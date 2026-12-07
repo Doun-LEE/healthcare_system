@@ -58,6 +58,12 @@ class Exercise {
 
   /// 안 하는 사람도 많은 운동(슈러그·카프 레이즈·리스트 컬 등). 선호가 없으면 루틴에 덜 넣는다.
   bool get niche => nicheExerciseIds.contains(id);
+
+  /// 보조 머신(어시스트 풀업·딥스): 무게 = 덜어주는 무게라 숫자가 작을수록 어렵다.
+  bool get assisted => id == 'assisted_pullup' || id == 'assisted_dip';
+
+  /// 무게에 배율을 곱한다(가볍게 0.9 등). 보조 머신은 거꾸로(보조를 늘려야 쉬워진다).
+  double scaleLoad(double w, double f) => assisted ? (f > 0 ? w / f : w) : w * f;
   final String description;
 
   /// 자세에 따라 타깃이 바뀌는 운동(덤벨 풀오버: 등 ↔ 가슴). 루틴에서 타깃을 바꿀 수 있다.

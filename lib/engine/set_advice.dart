@@ -24,8 +24,8 @@ SetAdvice? adviseNextSet(Exercise ex, SetEntry done, SetEntry next,
   if (a == null) return null;
   // 이미 적용했으면(다음 세트가 추천 그대로) 끈다.
   if ((a.weight - next.effectiveWeight).abs() < 0.01 && a.reps == next.effectiveReps) return null;
-  // 올리자는 추천인데 다음 세트가 이미 더 무거우면 굳이 안 띄운다.
-  if (a.up && a.weight < next.effectiveWeight - 0.01) return null;
+  // 올리자는 추천인데 다음 세트가 이미 더 무거우면(보조 머신은 보조가 더 적으면) 굳이 안 띄운다.
+  if (a.up && (ex.assisted ? a.weight > next.effectiveWeight + 0.01 : a.weight < next.effectiveWeight - 0.01)) return null;
   return a;
 }
 
@@ -49,6 +49,23 @@ SetAdvice? _advise(Exercise ex, SetEntry done, SetEntry next,
     }
     if (diff <= -2) {
       return SetAdvice('힘들었어요 → 다음 세트는 $r$unit만 해도 충분해요', weight: next.effectiveWeight, reps: r < 1 ? 1 : r, up: false);
+    }
+    return null;
+  }
+
+  // 보조 머신: 보조를 줄여야 어려워진다.
+  if (ex.assisted) {
+    if (diff >= 3) {
+      final down = max(step, LoadEstimator.roundTo(w - step * (diff >= 5 ? 2 : 1), step));
+      return SetAdvice('$diff회 더 했어요 → 다음 세트 보조 ${kg(down)}로 줄이고 ${next.targetReps}$unit', weight: down, reps: next.targetReps);
+    }
+    if (diff >= 1 && r < hi + 2) {
+      return SetAdvice('여유 조금 → 보조 ${kg(w)} 그대로, 횟수를 $r$unit로 늘려요', weight: w, reps: r);
+    }
+    if (diff <= -2) {
+      final up = LoadEstimator.roundTo(w + step, step);
+      return SetAdvice('목표보다 ${-diff}회 모자랐어요 → 다음 세트 보조 ${kg(up)}로 늘리고 ${next.targetReps}$unit',
+          weight: up, reps: next.targetReps, up: false);
     }
     return null;
   }

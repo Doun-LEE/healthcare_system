@@ -167,7 +167,7 @@ class AppState extends ChangeNotifier {
       final top = pe.sets.isEmpty ? 0.0 : pe.topSet.targetWeight;
       if (w != null && w > 0 && top > 0) {
         final step = stepForPlan(plan)[pe.equipmentType] ?? ex.loadType.increment;
-        final target = w * plan.loadFactor;
+        final target = ex.scaleLoad(w, plan.loadFactor);
         for (var i = 0; i < pe.sets.length; i++) {
           final s0 = pe.sets[i];
           pe.sets[i] = SetEntry(
@@ -635,7 +635,8 @@ class AppState extends ChangeNotifier {
         final ex = exerciseById(pe.exerciseId);
         if (ex == null || pe.sets.every((s) => s.targetWeight <= 0)) continue;
         final step = steps[pe.equipmentType] ?? ex.loadType.increment;
-        double at(double w, int pct) => pct == 0 ? w : max(step, LoadEstimator.roundTo(w * (100 - pct) / 100, step));
+        double at(double w, int pct) =>
+            pct == 0 ? w : max(step, LoadEstimator.roundTo(w * (ex.assisted ? 100 + pct : 100 - pct) / 100, step));
         // 앞서 덜어 둔 무게가 그대로인지(다른 곳에서 무게를 고쳤으면 손 뗀다).
         final fresh = pe.fresh;
         if (fresh != null) {
@@ -3213,7 +3214,7 @@ class AppState extends ChangeNotifier {
       if (!pe.warmup && mw != null && mw > 0) {
         target = mw;
         // 주의 부위로 가볍게 처방한 운동은 그대로 가볍게.
-        if ((pe.note ?? '').contains('주의 · 가볍게')) target *= 0.6;
+        if ((pe.note ?? '').contains('주의 · 가볍게')) target = ex.scaleLoad(target, 0.6);
       } else {
         final gen = SessionGenerator(SessionRequest(
           groups: [ex.group],
@@ -3234,9 +3235,9 @@ class AppState extends ChangeNotifier {
         }
       }
       if (target <= 0) continue;
-      if (!pe.warmup) target *= factor;
+      if (!pe.warmup) target = ex.scaleLoad(target, factor);
       // 루틴 만들 때 '회복 중인 근육'이라 90%로 낮춘 운동은 그대로 낮춰 둔다.
-      if (!pe.warmup && (pe.note ?? '').contains('회복 중인 근육')) target *= 0.9;
+      if (!pe.warmup && (pe.note ?? '').contains('회복 중인 근육')) target = ex.scaleLoad(target, 0.9);
       final sets = [
         for (final s0 in pe.sets)
           SetEntry(
@@ -3377,7 +3378,7 @@ class AppState extends ChangeNotifier {
                     ? max(
                         exerciseById(pe.exerciseId)!.loadType.increment,
                         LoadEstimator.roundTo(
-                          s.targetWeight / existing.loadFactor * loadFactor,
+                          exerciseById(pe.exerciseId)!.scaleLoad(s.targetWeight, loadFactor / existing.loadFactor),
                           exerciseById(pe.exerciseId)!.loadType.increment,
                         ),
                       )
@@ -3481,7 +3482,7 @@ class AppState extends ChangeNotifier {
           cur.workingWeight = mw;
         } else if (baseline > 0 && pe.equipmentType.perMachine) {
           // 주의 부위라 60%로 낮춘 처방이면 되돌려서 기준을 잡는다(안 그러면 할 때마다 60%씩 줄어든다).
-          cur.workingWeight = (pe.note ?? '').contains('주의 · 가볍게') ? LoadEstimator.roundTo(baseline / 0.6, ex.loadType.increment) : baseline;
+          cur.workingWeight = (pe.note ?? '').contains('주의 · 가볍게') ? LoadEstimator.roundTo(ex.scaleLoad(baseline, 1 / 0.6), ex.loadType.increment) : baseline;
         }
       }
       // 술자리·디로드로 일부러 낮춘 날도 '가벼운 날'로 쳐서 기준 무게를 깎지 않는다.
@@ -4232,7 +4233,7 @@ class AppState extends ChangeNotifier {
     final pr = progress[exerciseId];
     if (pr != null) {
       final step = ex.loadType.increment;
-      double down(double w) => w <= 0 ? w : max(step, LoadEstimator.roundTo(w * 0.9, step));
+      double down(double w) => w <= 0 ? w : max(step, LoadEstimator.roundTo(ex.scaleLoad(w, 0.9), step));
       pr.workingWeight = down(pr.workingWeight);
       for (final k in pr.machineWeights.keys.toList()) {
         pr.machineWeights[k] = down(pr.machineWeights[k]!);
@@ -4286,7 +4287,7 @@ class AppState extends ChangeNotifier {
           if (s.targetWeight <= 0) continue;
           pe.sets[i] = SetEntry(
               targetReps: s.targetReps,
-              targetWeight: LoadEstimator.roundTo(s.targetWeight * wantL / curL, ex.loadType.increment),
+              targetWeight: LoadEstimator.roundTo(ex.scaleLoad(s.targetWeight, wantL / curL), ex.loadType.increment),
               level: s.level,
               speed: s.speed,
               extra: s.extra);

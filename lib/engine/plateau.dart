@@ -61,7 +61,7 @@ List<Plateau> findPlateaus(Iterable<DayPlan> plans, DateTime now, {Map<String, D
     for (final pe in p.exercises) {
       if (pe.warmup || pe.skipMine) continue;
       final ex = exerciseById(pe.exerciseId);
-      if (ex == null || ex.loadType == LoadType.cardio || ex.loadType == LoadType.bodyweight) continue;
+      if (ex == null || ex.assisted || ex.loadType == LoadType.cardio || ex.loadType == LoadType.bodyweight) continue;
       final r = resetAt[pe.exerciseId];
       if (r != null && !p.date.isAfter(r)) continue;
       final e = sessionE1rm(pe);

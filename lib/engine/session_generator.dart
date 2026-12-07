@@ -683,17 +683,17 @@ class SessionGenerator {
     // 실패·정체기로 10% 낮춘 무게를 되돌리지 않게 30% 넘게 차이 날 때만.
     final lm = prog?.lastMachine;
     final sameGear = lm == null || machine == null || lm == machine || (!equipment.perMachine && !prog!.machineWeights.containsKey(lm));
-    if (prog != null && weight > 0 && step > 0 && sameGear) {
+    if (prog != null && weight > 0 && step > 0 && sameGear && !ex.assisted) {
       var fromLast = LoadEstimator.roundTo(prog.lastSetsAt(reps), step);
       final cap = req.equipmentMax[equipment];
       if (cap != null && cap > 0 && fromLast > cap) fromLast = cap;
       if (fromLast > weight * 1.3) weight = fromLast;
     }
     if (req.intensityFactor < 0.95 && weight > 0) {
-      weight = LoadEstimator.roundTo(weight * 0.95, step);
+      weight = LoadEstimator.roundTo(ex.scaleLoad(weight, 0.95), step);
     }
     if (req.loadFactor != 1.0 && weight > 0) {
-      weight = max(step, LoadEstimator.roundTo(weight * req.loadFactor, step));
+      weight = max(step, LoadEstimator.roundTo(ex.scaleLoad(weight, req.loadFactor), step));
     }
     // 기구 단위(핀 5kg 등)에 맞춰 마지막으로 한 번 더 정렬.
     if (weight > 0 && step > 0) weight = max(step, LoadEstimator.roundTo(weight, step));
@@ -705,7 +705,7 @@ class SessionGenerator {
     // 주의 부위: 무게 60%, 횟수 ↑, 세트 -1 — 통증 없는 범위에서 재활 느낌으로.
     final careful = cautionHits(ex, req.cautions);
     if (careful.isNotEmpty && ex.loadType != LoadType.cardio) {
-      if (weight > 0) weight = max(step > 0 ? step : 0.0, LoadEstimator.roundTo(weight * 0.6, step));
+      if (weight > 0) weight = max(step > 0 ? step : 0.0, LoadEstimator.roundTo(ex.scaleLoad(weight, 0.6), step));
       if (ex.loadType != LoadType.bodyweight) reps = min(20, max(reps, ex.repRange[1]) + 3);
       sets = max(2, sets - 1);
     }
@@ -718,7 +718,7 @@ class SessionGenerator {
         : prog.lastPerformed == null
             ? ex.emphasis.join(', ')
             : '마지막 수행 ${(req.now ?? DateTime.now()).difference(prog.lastPerformed!).inDays}일 전 · ${ex.emphasis.join(', ')}';
-    if (tired && weight > 0 && careful.isEmpty) weight = max(step > 0 ? step : 0.0, LoadEstimator.roundTo(weight * 0.9, step));
+    if (tired && weight > 0 && careful.isEmpty) weight = max(step > 0 ? step : 0.0, LoadEstimator.roundTo(ex.scaleLoad(weight, 0.9), step));
     final firstHere = otherMachine == null ? '' : '이 기구는 처음 · 무게는 $otherMachine 기준, 1세트 해 보고 맞춰요 · ';
     final note = firstHere + (careful.isEmpty
         ? (tired ? '회복 중인 근육 · 세트 -1, 무게 90% · $baseNote' : baseNote)
@@ -744,7 +744,7 @@ class SessionGenerator {
   static List<SetEntry> setScheme(Exercise ex, ExerciseProgress? prog, int n, int reps, double top, double step,
       {bool straight = false}) {
     List<SetEntry> flat() => List.generate(n, (_) => SetEntry(targetReps: reps, targetWeight: top));
-    if (straight || n < 2 || top <= 0 || step <= 0 || ex.loadType == LoadType.cardio || ex.loadType == LoadType.bodyweight) {
+    if (straight || ex.assisted || n < 2 || top <= 0 || step <= 0 || ex.loadType == LoadType.cardio || ex.loadType == LoadType.bodyweight) {
       return flat();
     }
     double r(double w) => min(top, max(step, LoadEstimator.roundTo(w, step)));

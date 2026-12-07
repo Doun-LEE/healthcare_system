@@ -131,6 +131,51 @@ class Progression {
       return ProgressionResult(current, '목표 ${current.targetReps}회로 조정');
     }
 
+    // ── 보조 머신(어시스트 풀업·딥스): 보조 무게를 줄여 가는 게 진행 ──
+    if (ex.assisted) {
+      final minDone = done.map((s) => s.effectiveWeight).reduce(min);
+      final plannedAssist = planned.sets.map((s) => s.targetWeight).reduce(min);
+      var w = current.workingWeight;
+      String msg;
+      if (allHit) {
+        final base = min(w, minDone);
+        final cut = overReps || (rpe != null && rpe <= 3) ? step * 2 : (rpe != null && rpe >= 9 ? 0.0 : step);
+        w = max(step, base - cut);
+        current.consecutiveSuccess += 1;
+        current.consecutiveFail = 0;
+        msg = w <= step && cut > 0
+            ? '보조 없이도 되겠어요 → 맨몸 풀업·딥스에 도전'
+            : cut == 0
+                ? '성공했지만 강도 $rpe/10 → 보조 ${_fmt(w)}kg로 한 번 더'
+                : '모든 세트 성공 → 다음 보조 −${_fmt(cut)}kg (${_fmt(w)}kg)';
+      } else if (!failedHalf && minDone < plannedAssist) {
+        // 처방보다 보조를 줄여서 했으면 그 보조가 새 기준.
+        w = minDone;
+        current.consecutiveFail = 0;
+        msg = '보조를 줄여 수행 → 기준 ${_fmt(w)}kg';
+      } else if (failedHalf) {
+        current.consecutiveFail += 1;
+        current.consecutiveSuccess = 0;
+        if (current.consecutiveFail >= 2) {
+          w = LoadEstimator.roundTo(max(w, minDone) + step, step);
+          current.consecutiveFail = 0;
+          msg = '2회 연속 못 채움 → 보조 늘림 (${_fmt(w)}kg)';
+        } else {
+          msg = '일부 실패 → 같은 보조로 재도전 (${_fmt(w)}kg)';
+        }
+      } else {
+        current.consecutiveSuccess = 0;
+        msg = '거의 성공 → 같은 보조 유지 (${_fmt(w)}kg)';
+      }
+      current.workingWeight = w;
+      final m = planned.machine;
+      if (m != null) {
+        current.machineWeights[planned.equipmentType.weightKey(m)!] = w;
+        current.lastMachine = m;
+      }
+      return ProgressionResult(current, msg);
+    }
+
     // ── 중량 운동 ──
     var newWeight = current.workingWeight;
     String msg;
