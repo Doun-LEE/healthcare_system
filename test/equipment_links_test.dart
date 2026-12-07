@@ -7,6 +7,7 @@ List<String> _ids(EquipmentType t) => [for (final e in exercisesForTypes({t, ...
 void main() {
   test('every machine you can register shows at least one exercise', () {
     for (final t in EquipmentType.values) {
+      if (t == EquipmentType.otherMachine) continue; // 직접 등록한 운동 전용
       expect(_ids(t), isNotEmpty, reason: '${t.label}로 하는 운동이 없음');
     }
   });

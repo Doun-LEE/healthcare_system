@@ -30,7 +30,11 @@ class Exercise {
     this.warmupOnly = false,
     this.activity = false,
     this.needs = const {},
+    this.machineName,
   });
+
+  /// 직접 등록한 운동이면 그 기구 이름(그 기구가 있는 헬스장에서만 루틴에 넣는다).
+  final String? machineName;
 
   final String id;
   final String name;
@@ -792,10 +796,14 @@ const List<EquipmentInfo> equipmentCatalog = [
   ),
 ];
 
-EquipmentInfo equipmentInfo(EquipmentType t) =>
-    equipmentCatalog.firstWhere((e) => e.type == t);
+EquipmentInfo equipmentInfo(EquipmentType t) => t == EquipmentType.otherMachine
+    ? const EquipmentInfo(type: EquipmentType.otherMachine, summary: '목록에 없는 머신. 직접 등록한 운동을 이 기구로 합니다.', strengths: ['직접 등록한 운동'])
+    : equipmentCatalog.firstWhere((e) => e.type == t);
 
-const List<Exercise> exerciseCatalog = [
+/// 전체 운동 목록: 기본 운동 + 직접 등록한 운동([setCustomExercises]).
+final List<Exercise> exerciseCatalog = List.of(builtinExercises);
+
+const List<Exercise> builtinExercises = [
   // ── 워밍업·스트레칭(본 운동 전 준비용) ──
   Exercise(
     id: 'dyn_stretch', name: '동적 스트레칭(전신)', group: MuscleGroup.cardio,
@@ -2346,8 +2354,63 @@ Set<InjuryArea> cautionHits(Exercise ex, Set<InjuryArea> cautions) =>
     {for (final i in cautions) if (injuryExclusions[i]?.contains(ex.id) ?? false) i};
 
 final Map<String, Exercise> _byId = {
-  for (final e in exerciseCatalog) e.id: e,
+  for (final e in builtinExercises) e.id: e,
 };
+
+/// 직접 등록한 운동들로 목록을 바꾼다(기본 운동은 그대로).
+void setCustomExercises(List<Exercise> list) {
+  exerciseCatalog
+    ..clear()
+    ..addAll(builtinExercises)
+    ..addAll(list);
+  _byId
+    ..clear()
+    ..addEntries(exerciseCatalog.map((e) => MapEntry(e.id, e)));
+}
+
+/// 부위별 자극 부위 고르기용 목록.
+const muscleChoices = <MuscleGroup, List<String>>{
+  MuscleGroup.chest: ['윗가슴', '가슴 중앙부', '아랫가슴', '가슴 안쪽', '삼두', '전면 어깨'],
+  MuscleGroup.back: ['광배(넓이)', '등 두께', '등 상부', '등 하부', '승모', '이두', '후면 어깨'],
+  MuscleGroup.shoulder: ['전면 어깨', '측면 어깨', '후면 어깨', '승모', '삼두'],
+  MuscleGroup.arms: ['이두', '삼두', '전완'],
+  MuscleGroup.legs: ['대퇴사두', '햄스트링', '둔근', '내전근', '외전근', '종아리'],
+  MuscleGroup.abs: ['복직근', '하복부', '복사근'],
+};
+
+/// 기구에 붙은 직접 등록 운동 → 운동. id는 'cx_기구id'.
+Exercise customExercise(GymEquipment eq) {
+  final m = eq.move!;
+  final free = eq.mechanism == LoadMechanism.free;
+  final ref = switch (m.group) {
+    MuscleGroup.chest => RefLift.bench,
+    MuscleGroup.back => RefLift.row,
+    MuscleGroup.shoulder => RefLift.ohp,
+    MuscleGroup.legs => RefLift.squat,
+    MuscleGroup.arms => m.emphasis.contains('삼두') ? RefLift.bench : RefLift.row,
+    _ => RefLift.bodyweight,
+  };
+  final ratio = ref == RefLift.bodyweight
+      ? 0.3
+      : m.compound
+          ? (m.group == MuscleGroup.legs ? 1.2 : 0.7)
+          : (free ? 0.15 : 0.3);
+  return Exercise(
+    id: 'cx_${eq.id}',
+    name: m.name.trim().isEmpty ? eq.displayName : m.name.trim(),
+    group: m.group,
+    emphasis: m.emphasis.isEmpty ? [m.group.label] : m.emphasis,
+    equipment: [eq.type],
+    loadType: free ? LoadType.dumbbell : LoadType.machine,
+    refLift: ref,
+    ratio: ratio,
+    compound: m.compound,
+    repRange: m.compound ? const [8, 12] : const [10, 15],
+    priority: 2,
+    description: '직접 등록한 운동 · ${eq.displayName}',
+    machineName: eq.displayName,
+  );
+}
 
 Exercise? exerciseById(String id) => _byId[id];
 

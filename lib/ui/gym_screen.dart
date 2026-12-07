@@ -1,4 +1,7 @@
+import '../services/ocr.dart';
+import '../data/label_match.dart';
 import 'official_gyms_screen.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -9,6 +12,7 @@ import '../models/models.dart';
 import '../services/cloud_sync.dart';
 import '../services/partner.dart';
 import '../state/app_state.dart';
+import 'widgets/custom_move_dialog.dart';
 import 'widgets/body_view.dart';
 import 'widgets/equipment_look.dart';
 import 'widgets/real_photos.dart';
@@ -399,10 +403,13 @@ class GymScreen extends StatelessWidget {
     final custom = result.custom;
     if (custom != null) {
       await state.addEquipment(gym.id, custom.types.first,
-          name: custom.name, mechanism: custom.mechanism, extraTypes: custom.types.skip(1).toList());
+          name: custom.name, mechanism: custom.mechanism, extraTypes: custom.types.skip(1).toList(), move: custom.move);
       if (context.mounted) {
+        final m = custom.move;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('"${custom.name}" 추가 · ${custom.types.map((t) => t.label).join(' + ')} 기준으로 운동을 짭니다')));
+            content: Text(m != null
+                ? '"${custom.name}" 추가 · ${m.group.label} 운동으로 루틴에 넣어요'
+                : '"${custom.name}" 추가 · ${custom.types.map((t) => t.label).join(' + ')} 기준으로 운동을 짭니다')));
       }
       return;
     }
@@ -488,8 +495,11 @@ class BrandPick {
 }
 
 class CustomEquipment {
-  const CustomEquipment({required this.name, required this.types, required this.mechanism});
+  const CustomEquipment({required this.name, required this.types, required this.mechanism, this.move});
   final String name;
+
+  /// 이 기구로 하는 운동을 직접 등록했으면 그 운동(부위·자극 부위).
+  final CustomMove? move;
 
   /// 첫 번째가 주 종류, 나머지는 복합 머신의 겸용 종류.
   final List<EquipmentType> types;
@@ -503,6 +513,7 @@ Future<CustomEquipment?> customEquipmentDialog(BuildContext context, {String ini
   var query = '';
   var mech = LoadMechanism.pin;
   var mechTouched = false;
+  CustomMove? move;
   // 이름으로 기구 종류 추천: 단어마다 종류 이름·별칭과 맞춰 본다(브랜드 이름 같은 건 안 맞으니 자연히 빠짐).
   List<EquipmentType> suggest(String name) {
     final words = name.split(RegExp(r'[\s/·,()]+')).map(searchFold).where((w) => w.length >= 2).toList();
@@ -575,8 +586,20 @@ Future<CustomEquipment?> customEquipmentDialog(BuildContext context, {String ini
                 mechTouched = true;
               }),
             ),
-            const SizedBox(height: 8),
-            Text('이 기구로 할 수 있는 운동 종류 (여러 개 = 복합 머신)', style: text.labelLarge),
+            const SizedBox(height: 4),
+            // 목록에 맞는 종류가 없거나, 부위·자극 부위를 직접 정하고 싶을 때.
+            OutlinedButton.icon(
+              icon: Icon(move == null ? Icons.add_task : Icons.edit, size: 18),
+              label: Text(move == null
+                  ? '운동 직접 등록 (부위·자극 부위 정하기)'
+                  : '${move!.name.isEmpty ? '직접 등록' : move!.name} · ${move!.group.label}${move!.emphasis.isEmpty ? '' : ' · ${move!.emphasis.take(2).join('·')}'}'),
+              onPressed: () async {
+                final r = await customMoveDialog(c, initial: move, defaultName: nameCtrl.text.trim());
+                if (r != null) setState(() => move = r.$2 ? null : r.$1);
+              },
+            ),
+            const SizedBox(height: 4),
+            Text(move == null ? '이 기구로 할 수 있는 운동 종류 (여러 개 = 복합 머신)' : '비슷한 기본 운동도 하려면 종류 선택 (안 골라도 됨)', style: text.labelLarge),
             if (picked.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
@@ -609,12 +632,16 @@ Future<CustomEquipment?> customEquipmentDialog(BuildContext context, {String ini
             onPressed: nameCtrl.text.trim().isEmpty && picked.isEmpty
                 ? null
                 : () {
-                    if (picked.isEmpty) {
-                      ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content: Text('어떤 운동이 되는 기구인지 하나 이상 골라주세요.')));
+                    if (picked.isEmpty && move == null) {
+                      ScaffoldMessenger.of(c).showSnackBar(const SnackBar(content: Text('운동 종류를 하나 이상 고르거나, 운동을 직접 등록해 주세요.')));
                       return;
                     }
-                    final name = nameCtrl.text.trim().isEmpty ? picked.map((t) => t.label).join(' + ') : nameCtrl.text.trim();
-                    Navigator.pop(c, CustomEquipment(name: name, types: List.of(picked), mechanism: mech));
+                    final name = nameCtrl.text.trim().isNotEmpty
+                        ? nameCtrl.text.trim()
+                        : picked.isNotEmpty
+                            ? picked.map((t) => t.label).join(' + ')
+                            : (move!.name.isEmpty ? '${move!.group.label} 머신' : move!.name);
+                    Navigator.pop(c, CustomEquipment(name: name, types: picked.isEmpty ? [EquipmentType.otherMachine] : List.of(picked), mechanism: mech, move: move));
                   },
             child: const Text('추가'),
           ),
@@ -656,6 +683,76 @@ class _EquipmentPickerState extends State<_EquipmentPicker> {
   /// 브랜드 탭
   bool _byBrand = false;
   final _brandPicked = <BrandModel, String>{};
+
+  /// 기구에 붙은 이름표(브랜드·모델명)를 찍으면 글자를 읽어 브랜드 모델 후보를 보여 준다.
+  Future<void> _scanLabel() async {
+    final src = await showDialog<ImageSource>(
+      context: context,
+      builder: (c) => SimpleDialog(title: const Text('기구 이름표 사진'), children: [
+        SimpleDialogOption(
+            onPressed: () => Navigator.pop(c, ImageSource.camera),
+            child: const ListTile(leading: Icon(Icons.photo_camera), title: Text('찍기'), contentPadding: EdgeInsets.zero)),
+        SimpleDialogOption(
+            onPressed: () => Navigator.pop(c, ImageSource.gallery),
+            child: const ListTile(leading: Icon(Icons.photo_library), title: Text('앨범에서 고르기'), contentPadding: EdgeInsets.zero)),
+      ]),
+    );
+    if (src == null || !mounted) return;
+    final x = await ImagePicker().pickImage(source: src, maxWidth: 2000, maxHeight: 2000, imageQuality: 90);
+    if (x == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(const SnackBar(content: Text('이름표 글자 읽는 중… (처음엔 30초쯤 걸릴 수 있어요)'), duration: Duration(seconds: 60)));
+    String? read;
+    try {
+      read = await recognizeText(await x.readAsBytes());
+    } catch (_) {
+      read = null;
+    }
+    messenger.hideCurrentSnackBar();
+    if (!mounted) return;
+    if (read == null) {
+      messenger.showSnackBar(const SnackBar(content: Text('이 기기에선 글자를 읽을 수 없어요. 검색이나 직접 추가를 써 주세요.')));
+      return;
+    }
+    final text = read.trim();
+    final found = matchLabel(text);
+    final firstLine = text.split('\n').map((l) => l.trim()).firstWhere((l) => l.length >= 2, orElse: () => '');
+    final pick = await showDialog<Object>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(found.isEmpty ? '맞는 모델을 못 찾았어요' : '이 기구인가요?'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView(shrinkWrap: true, children: [
+            for (final m in found)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: BrandBadge(brand: m.brand),
+                title: Text(m.model.name),
+                subtitle: Text('${m.brand.name} · ${m.model.type.label}'),
+                onTap: () => Navigator.pop(c, m),
+              ),
+            const Divider(),
+            Text('읽은 글자: ${text.isEmpty ? '(없음)' : text.replaceAll('\n', ' / ')}',
+                style: Theme.of(c).textTheme.bodySmall, maxLines: 4, overflow: TextOverflow.ellipsis),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('취소')),
+          TextButton(onPressed: () => Navigator.pop(c, 'custom'), child: const Text('직접 추가')),
+        ],
+      ),
+    );
+    if (!mounted || pick == null) return;
+    if (pick is LabelMatch) {
+      Navigator.pop(context, PickerResult(add: const [], remove: const [], named: [BrandPick(pick.model, pick.brand.key)]));
+      return;
+    }
+    final custom = await customEquipmentDialog(context, initialName: firstLine);
+    if (custom != null && mounted) {
+      Navigator.pop(context, PickerResult(add: const [], remove: const [], custom: custom));
+    }
+  }
 
   Future<void> _custom() async {
     final custom = await customEquipmentDialog(context, initialName: _query.trim());
@@ -750,6 +847,8 @@ class _EquipmentPickerState extends State<_EquipmentPicker> {
                 ),
               ),
               const SizedBox(width: 8),
+              IconButton.outlined(onPressed: _scanLabel, icon: const Icon(Icons.photo_camera_outlined), tooltip: '이름표 사진으로 찾기'),
+              const SizedBox(width: 4),
               OutlinedButton.icon(onPressed: _custom, icon: const Icon(Icons.add), label: const Text('직접 추가')),
             ]),
           ),
@@ -975,7 +1074,7 @@ class _EquipmentListState extends State<_EquipmentList> {
     final byGroup = <MuscleGroup, List<GymEquipment>>{};
     for (final e in gym.equipment) {
       final groups = equipmentInfo(e.type).groups;
-      final g = groups.isEmpty ? MuscleGroup.cardio : groups.first;
+      final g = e.move?.group ?? (groups.isEmpty ? MuscleGroup.cardio : groups.first);
       byGroup.putIfAbsent(g, () => []).add(e);
     }
     final order = [
@@ -1106,6 +1205,26 @@ class _EquipmentDetail extends StatelessWidget {
                 style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
               ),
             ),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              icon: Icon(eq.move == null ? Icons.add_task : Icons.edit, size: 18),
+              label: Text(eq.move == null
+                  ? '운동 직접 등록 (부위·자극 부위 정하기)'
+                  : '직접 등록한 운동: ${customExercise(eq).name} · ${eq.move!.group.label}'),
+              onPressed: () async {
+                final state = context.read<AppState>();
+                final nav = Navigator.of(context);
+                final outer = nav.context;
+                final r = await customMoveDialog(context, initial: eq.move, defaultName: eq.displayName);
+                if (r == null) return;
+                await state.setEquipmentMove(gymId, eq.id, r.$2 ? null : r.$1);
+                nav.pop();
+                if (outer.mounted) await show(outer, eq, gymId);
+              },
+            ),
+          ),
           const SizedBox(height: 12),
           EquipmentLookSection(gymId: gymId, equipmentId: eq.id),
           const SizedBox(height: 12),
@@ -1392,7 +1511,7 @@ class _EquipmentEditorState extends State<_EquipmentEditor> {
               dualStack: !multi && _dual,
               plateBasis: isMachine && _mech == LoadMechanism.plate ? _plateBasis : null,
               emptyKg: isMachine && _mech == LoadMechanism.plate ? double.tryParse(_empty.text) : null,
-            ),
+            )..move = widget.existing?.move,
           ),
           child: const Text('저장'),
         ),

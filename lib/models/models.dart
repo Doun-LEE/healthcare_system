@@ -166,7 +166,10 @@ enum EquipmentType {
   plyoBox('플라이오 박스', EquipmentCategory.functional, ['plyo box', 'jump box', '점프 박스']),
   trx('TRX(서스펜션)', EquipmentCategory.functional, ['trx', 'suspension trainer', '서스펜션']),
   resistanceBand('저항 밴드', EquipmentCategory.functional, ['resistance band', 'band', '밴드', '루프밴드']),
-  bodyweight('맨몸(기구 불필요)', EquipmentCategory.functional, ['bodyweight', '맨몸', '매트']);
+  bodyweight('맨몸(기구 불필요)', EquipmentCategory.functional, ['bodyweight', '맨몸', '매트']),
+
+  /// 목록에 없는 머신(직접 등록한 운동 전용). 이 종류만으로 되는 기본 운동은 없다.
+  otherMachine('기타 머신(직접 등록)', EquipmentCategory.functional, ['other machine']);
 
   const EquipmentType(this.label, this.category, [this.aliases = const []]);
   final String label;
@@ -961,6 +964,9 @@ class GymEquipment {
   /// 빈 기구(슬레드·캐리지·암) 무게. 모르면 null.
   double? emptyKg;
 
+  /// 이 기구로 하는 직접 등록한 운동(부위·자극 부위). 없으면 null.
+  CustomMove? move;
+
   /// 원판을 끼우는 머신(바벨·덤벨 제외)이라 빈 기구 무게가 따로 있는 기구.
   bool get sledMatters =>
       mechanism == LoadMechanism.plate &&
@@ -1010,7 +1016,8 @@ class GymEquipment {
         if (dualStack) 'dualStack': true,
         if (plateBasis != null) 'plateBasis': plateBasis,
         if (emptyKg != null) 'emptyKg': emptyKg,
-      };
+        if (move != null) 'move': move!.toJson(),
+      }..addAll(type == EquipmentType.otherMachine ? {'type': EquipmentType.bodyweight.name, 'otherMachine': true} : const {});
 
   /// 예전 브랜드 목록은 플레이트 로디드 '인클라인' 프레스를 평 체스트프레스로 넣었다. 이름에 인클라인이 있으면 인클라인으로 바로잡는다.
   static EquipmentType _fixIncline(EquipmentType t, String? name) {
@@ -1032,7 +1039,8 @@ class GymEquipment {
           .hasMatch(name);
 
   factory GymEquipment.fromJson(Map<String, dynamic> j) {
-    final raw = EquipmentType.parse(j['type'] as String);
+    // 기타 머신은 예전 앱이 못 읽으니 'bodyweight'로 저장하고 표시를 따로 둔다.
+    final raw = j['otherMachine'] == true ? EquipmentType.otherMachine : EquipmentType.parse(j['type'] as String);
     final name = j['customName'] as String?;
     return GymEquipment(
         id: j['id'] as String,
@@ -1057,8 +1065,26 @@ class GymEquipment {
         dualStack: (j['dualStack'] as bool?) ?? false,
         plateBasis: j['plateBasis'] as String?,
         emptyKg: (j['emptyKg'] as num?)?.toDouble(),
-      );
+      )..move = j['move'] is Map ? CustomMove.fromJson((j['move'] as Map).cast<String, dynamic>()) : null;
   }
+}
+
+/// 직접 등록한 운동: 이름·부위·자극 부위·복합 여부. 그 기구(GymEquipment)에 붙어 다닌다.
+class CustomMove {
+  CustomMove({required this.name, required this.group, this.emphasis = const [], this.compound = false});
+  String name;
+  MuscleGroup group;
+  List<String> emphasis;
+  bool compound;
+
+  Map<String, dynamic> toJson() => {'name': name, 'group': group.name, 'emphasis': emphasis, if (compound) 'compound': true};
+
+  factory CustomMove.fromJson(Map<String, dynamic> j) => CustomMove(
+        name: (j['name'] as String?) ?? '',
+        group: MuscleGroup.values.firstWhere((g) => g.name == j['group'], orElse: () => MuscleGroup.chest),
+        emphasis: [for (final e in (j['emphasis'] as List?) ?? const []) e.toString()],
+        compound: (j['compound'] as bool?) ?? false,
+      );
 }
 
 /// 기구 목록 비교용 문자열(사진 유무 제외, id 순). 공개 프로필로 받은 친구 기구와 그대로 비교된다.

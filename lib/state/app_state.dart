@@ -559,6 +559,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> load() async {
     _data = await _store.load();
+    _registerCustomMoves();
     // 중복 정리를 먼저 해야, 정리된 걸 '내가 고친 것'으로 잡아 친구에게 수정 알림이 가지 않는다.
     _dedupeEquipment();
     _snapshotEntities();
@@ -619,6 +620,23 @@ class AppState extends ChangeNotifier {
 
   /// 워밍업에서 실제로 든 무게(체크한 세트)를 운동별로 기억하고,
   /// 아직 시작 안 한 오늘·앞날 워밍업도 그 무게로 맞춘다.
+  /// 헬스장 기구에 붙은 직접 등록 운동을 운동 목록에 올린다.
+  void _registerCustomMoves() {
+    setCustomExercises([
+      for (final g in _data.gyms)
+        for (final e in g.equipment)
+          if (e.move != null) customExercise(e),
+    ]);
+  }
+
+  /// 기구에 직접 등록한 운동을 붙이거나(바꾸거나) 뗀다.
+  Future<void> setEquipmentMove(String gymId, String equipmentId, CustomMove? move) async {
+    final e = gymById(gymId)?.equipment.where((e) => e.id == equipmentId).firstOrNull;
+    if (e == null) return;
+    e.move = move;
+    await _save();
+  }
+
   /// 운동 중인 오늘 루틴: 이미 체크한 운동들 때문에 지친 만큼, 아직 시작 안 한 운동 무게를 덜어 둔다.
   /// 체크를 풀면 다시 원래 무게로. 사용자가 무게를 직접 고친 운동은 건드리지 않는다.
   void _applyFatigue() {
@@ -734,6 +752,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _save() async {
+    _registerCustomMoves();
     _learnWarmups();
     _learnOneSide();
     _applyFatigue();
@@ -1859,7 +1878,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> addEquipment(String gymId, EquipmentType type,
-      {String? name, double? maxWeight, String? note, LoadMechanism? mechanism, double? stepKg, List<EquipmentType>? extraTypes, String? brand, String? weightBasis, double? emptyKg, bool another = false}) async {
+      {String? name, double? maxWeight, String? note, LoadMechanism? mechanism, double? stepKg, List<EquipmentType>? extraTypes, String? brand, String? weightBasis, double? emptyKg, bool another = false, CustomMove? move}) async {
     final g = _data.gyms.where((g) => g.id == gymId).firstOrNull;
     if (g == null) return;
     // '한 대 더': 같은 종류 기구를 하나 더. 이름이 겹치면 '… 2', '… 3'으로 붙여 중복 정리에서 지워지지 않게.
@@ -1878,7 +1897,8 @@ class AppState extends ChangeNotifier {
     if (g.equipment.any((e) => e.type == type && e.displayName == label)) return;
     g.equipment.add(GymEquipment(
         id: newId(), type: type, customName: name, maxWeightKg: maxWeight, note: note, mechanism: mechanism, stepKg: stepKg,
-        extraTypes: extraTypes, brand: brand, weightBasis: weightBasis, emptyKg: emptyKg));
+        extraTypes: extraTypes, brand: brand, weightBasis: weightBasis, emptyKg: emptyKg)
+      ..move = move);
     await _save();
   }
 

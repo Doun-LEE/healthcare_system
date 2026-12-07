@@ -533,6 +533,8 @@ class SessionGenerator {
               : 0.0;
       final lastPenalty = lastFamilies.contains(familyOf(ex.id)) ? 8.0 : 0.0;
       if (!ex.canDoWith(req.available)) continue;
+      // 직접 등록한 운동은 그 기구가 있는 곳에서만.
+      if (ex.machineName != null && !(req.machines[ex.equipment.first]?.contains(ex.machineName) ?? false)) continue;
       if (excludedByInjury(ex, req.injuries)) continue;
 
       var score = ex.priority * 2.0;
@@ -658,7 +660,9 @@ class SessionGenerator {
     // 한 대뿐이어도 기구 이름을 붙여 둔다: 헬스장·기구가 바뀌면 무게를 따로 기억하게.
     final machine = ms.isEmpty
         ? null
-        : (prog?.lastMachine != null && ms.contains(prog!.lastMachine) ? prog.lastMachine : ms.first);
+        : ex.machineName != null && ms.contains(ex.machineName)
+            ? ex.machineName
+            : (prog?.lastMachine != null && ms.contains(prog!.lastMachine) ? prog.lastMachine : ms.first);
     final machineWeight = machine == null ? null : prog?.machineWeights[equipment.weightKey(machine)];
     // 이 기구 기록은 없고 다른 기구에서 쌓은 무게만 있으면 '처음 쓰는 기구'로 알려 준다.
     final otherMachine = (machineWeight == null || machineWeight <= 0) &&

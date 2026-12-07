@@ -116,6 +116,7 @@ List<Prim> equipmentModel(EquipmentType t) => switch (t) {
       EquipmentType.assistedPullUp => _assistedPullUp(),
       EquipmentType.ghd => _ghd(),
       EquipmentType.multiStation => _cable(),
+      EquipmentType.otherMachine => _pressMachine(arms: true),
       // 가슴
       EquipmentType.chestPress => _pressMachine(arms: true),
       EquipmentType.inclineChestPress => _pressMachine(arms: true, tall: true),
