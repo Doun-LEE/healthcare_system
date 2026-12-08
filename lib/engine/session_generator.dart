@@ -792,6 +792,68 @@ class SessionGenerator {
     return (prog?.speed ?? sp.startFor(p.level, p.goal)).clamp(sp.min, sp.max);
   }
 
+  /// 운동 구성은 그대로 두고 세트 수만 늘리고 줄여 [minutes]에 맞춘다.
+  /// 줄일 땐 세트가 가장 많은 운동(같으면 뒤쪽)부터 한 세트씩, 운동당 2세트까지.
+  /// 그래도 넘치고 [canDrop]이면 뒤쪽 근력 운동을 뺀다.
+  /// 늘릴 땐 앞 운동부터 한 세트씩 돌아가며(운동당 6세트까지).
+  static List<PlannedExercise> fitSets(List<PlannedExercise> plan, int minutes,
+      {bool grow = true, bool shrink = true, bool canDrop = true}) {
+    final out = List.of(plan);
+    final orig = [for (final p in out) p.sets.length];
+    bool editable(PlannedExercise p) {
+      if (p.warmup || p.skipMine || p.sets.isEmpty) return false;
+      final ex = exerciseById(p.exerciseId);
+      return ex != null && ex.loadType != LoadType.cardio;
+    }
+
+    PlannedExercise withSets(PlannedExercise p, List<SetEntry> sets) {
+      final f = p.fresh;
+      return p.copyWith(sets: sets)
+        ..fatiguePct = p.fatiguePct
+        ..fresh = f == null || f.isEmpty ? null : [for (var i = 0; i < sets.length; i++) i < f.length ? f[i] : f.last];
+    }
+
+    if (shrink) {
+      while (estimateMinutes(out) > minutes) {
+        var i = -1;
+        for (var k = 0; k < out.length; k++) {
+          final p = out[k];
+          if (!editable(p) || p.sets.length <= 2 || p.sets.last.completed) continue;
+          if (i < 0 || p.sets.length >= out[i].sets.length) i = k;
+        }
+        if (i >= 0) {
+          out[i] = withSets(out[i], out[i].sets.sublist(0, out[i].sets.length - 1));
+          continue;
+        }
+        if (!canDrop || out.where(editable).length <= 1) break;
+        final j = out.lastIndexWhere((p) => editable(p) && !p.anyCompleted);
+        if (j < 0) break;
+        out.removeAt(j);
+        orig.removeAt(j);
+      }
+    }
+    if (grow) {
+      var grew = true;
+      while (grew) {
+        grew = false;
+        for (var i = 0; i < out.length; i++) {
+          final p = out[i];
+          if (!editable(p) || p.sets.length >= max(6, orig[i])) continue;
+          final last = p.sets.last;
+          final next = withSets(p, [
+            ...p.sets,
+            SetEntry(targetReps: last.targetReps, targetWeight: last.targetWeight, level: last.level, speed: last.speed),
+          ]);
+          final trial = List.of(out)..[i] = next;
+          if (estimateMinutes(trial) > minutes) continue;
+          out[i] = next;
+          grew = true;
+        }
+      }
+    }
+    return out;
+  }
+
   /// 세션의 총 예상 시간(분).
   static int estimateMinutes(List<PlannedExercise> plan) {
     var sec = _overheadMin * 60;

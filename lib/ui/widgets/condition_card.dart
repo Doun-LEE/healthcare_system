@@ -56,7 +56,10 @@ class _ConditionCardState extends State<ConditionCard> {
     final p = widget.plan;
     _condition = p.condition ?? 8;
     _percent = (p.loadFactor * 100).round();
-    _minutes = p.estimatedMinutes > 0 ? _round10(p.estimatedMinutes) : 90;
+    _minutes = p.budgetMinutes ??
+        (p.condition != null && p.estimatedMinutes > 0
+            ? _round10(p.estimatedMinutes)
+            : _round10(context.read<AppState>().currentUser?.sessionMinutes ?? 90));
   }
 
   int _round10(int v) => ((v / 10).round() * 10).clamp(30, 180);
@@ -110,7 +113,7 @@ class _ConditionCardState extends State<ConditionCard> {
                         Text('오늘 컨디션', style: text.titleMedium),
                         Text(
                           applied
-                              ? '${p.condition}/10 ${conditionLabel(p.condition!)} · 무게 ${(p.loadFactor * 100).round()}% · 약 ${p.estimatedMinutes}분'
+                              ? '${p.condition}/10 ${conditionLabel(p.condition!)} · 무게 ${(p.loadFactor * 100).round()}% · ${p.budgetMinutes != null && (p.budgetMinutes! - p.estimatedMinutes).abs() > 10 ? '${p.budgetMinutes}분 중 ' : ''}약 ${p.estimatedMinutes}분'
                               : '시작 전에 컨디션·운동 시간을 맞추면 오늘 무게가 조정됩니다',
                           style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                         ),
@@ -152,6 +155,12 @@ class _ConditionCardState extends State<ConditionCard> {
                 label: '$_percent%',
                 onChanged: (v) => setState(() => _percent = (v / 5).round() * 5),
               ),
+              if (p.custom && p.partnerName == null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text('직접 바꾼 루틴이라 운동은 그대로 두고 무게와 세트 수만 맞춥니다.',
+                      style: text.bodySmall?.copyWith(color: cs.secondary)),
+                ),
               if (p.partnerName != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),

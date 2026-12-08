@@ -3412,6 +3412,17 @@ class AppState extends ChangeNotifier {
         exercises.removeAt(idx < 0 ? exercises.length - 1 : idx);
         trimmed = true;
       }
+    } else if (existing.custom) {
+      // 직접 손본 루틴: 운동은 그대로, 무게는 배율만 바꾸고 시간은 세트 수로 맞춘다.
+      final from = existing.loadFactor;
+      exercises = [
+        for (final pe in existing.exercises)
+          if (pe.warmup || pe.anyCompleted)
+            pe
+          else
+            _rescale(pe, from, loadFactor, steps: stepForPlan(existing)),
+      ];
+      exercises = SessionGenerator.fitSets(exercises, minutes);
     } else {
       exercises = SessionGenerator(SessionRequest(
         groups: existing.focus,
@@ -3428,6 +3439,8 @@ class AppState extends ChangeNotifier {
         seed: dateOnly(date).millisecondsSinceEpoch ~/ 86400000,
         cardioOverride: existing.custom ? existing.focus.contains(MuscleGroup.cardio) : null,
       )).generate();
+      // 운동 개수 상한 때문에 시간이 남으면 세트를 늘려 채운다.
+      exercises = SessionGenerator.fitSets(exercises, minutes, shrink: false);
     }
     final plan = DayPlan(
       id: existing.id,
@@ -3440,6 +3453,8 @@ class AppState extends ChangeNotifier {
       intensityFactor: existing.intensityFactor,
       loadFactor: loadFactor,
       condition: condition,
+      custom: existing.custom && existing.partnerName == null && !keepAll,
+      budgetMinutes: minutes,
       title: existing.title,
       partnerName: existing.partnerName,
       partnerWeights: existing.partnerWeights,
@@ -3461,6 +3476,33 @@ class AppState extends ChangeNotifier {
       }
     }
     return plan;
+  }
+
+  /// 무게 배율만 [from] → [to]로 바꾼 복사본. 피로로 덜어 둔 무게는 덜기 전 무게 기준으로 바꾸고
+  /// 피로는 저장할 때 다시 계산되게 한다. 85% 미만으로 낮춘 날은 횟수 +2(생성기와 같은 규칙).
+  PlannedExercise _rescale(PlannedExercise pe, double from, double to, {Map<EquipmentType, double> steps = const {}}) {
+    final ex = exerciseById(pe.exerciseId);
+    if (ex == null || ex.loadType == LoadType.cardio) return pe;
+    final step = steps[pe.equipmentType] ?? ex.loadType.increment;
+    final ratio = from > 0 ? to / from : 1.0;
+    final weighted = ex.loadType != LoadType.bodyweight;
+    final repDelta = !weighted ? 0 : (to < 0.85 && from >= 0.85 ? 2 : to >= 0.85 && from < 0.85 ? -2 : 0);
+    final f = pe.fresh;
+    final sets = [
+      for (var i = 0; i < pe.sets.length; i++)
+        () {
+          final s = pe.sets[i];
+          final base = f != null && i < f.length ? f[i] : s.targetWeight;
+          return SetEntry(
+            targetReps: s.targetWeight > 0 ? max(1, s.targetReps + repDelta) : s.targetReps,
+            targetWeight: s.targetWeight > 0 ? max(step, LoadEstimator.roundTo(ex.scaleLoad(base, ratio), step)) : s.targetWeight,
+            level: s.level,
+            speed: s.speed,
+            extra: s.extra,
+          );
+        }(),
+    ];
+    return pe.copyWith(sets: sets)..fatiguePct = pe.fatiguePct < 0 ? -1 : 0;
   }
 
   /// 세션 완료 → 진행 상태 갱신. 운동별 한 줄 메시지를 돌려준다.
