@@ -718,6 +718,47 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// 워밍업 운동을 본 운동 무게(평소 작업 무게의 80% 이상)로 했으면 본세트로 옮긴다.
+  /// 워밍업 무게로 학습되지 않고, 앞 운동 피로·진행 계산에도 바로 들어간다.
+  void _promoteWarmups() {
+    final u = currentUser;
+    if (u == null) return;
+    for (final plan in myPlans) {
+      if (plan.isFinished || plan.partnerName != null || dateOnly(plan.date).isAfter(dateOnly(today))) continue;
+      for (var i = 0; i < plan.exercises.length; i++) {
+        final pe = plan.exercises[i];
+        if (!pe.warmup || stretchIds.contains(pe.exerciseId)) continue;
+        final ex = exerciseById(pe.exerciseId);
+        if (ex == null || ex.assisted || ex.loadType == LoadType.cardio || ex.loadType == LoadType.bodyweight) continue;
+        final done = [for (final s in pe.sets) if (s.completed && s.effectiveWeight > 0) s.effectiveWeight];
+        if (done.isEmpty) continue;
+        final work = _planSingle(ex, u, plan, pe.equipmentType).topSet.targetWeight;
+        if (work <= 0 || done.reduce(max) < work * 0.8) continue;
+        final main = PlannedExercise(
+          exerciseId: pe.exerciseId,
+          equipmentType: pe.equipmentType,
+          restSeconds: max(pe.restSeconds, 60),
+          sets: pe.sets,
+          note: '워밍업에서 본세트로 옮김',
+          personal: pe.personal,
+          groupOverride: pe.groupOverride,
+          oneSide: pe.oneSide,
+          machine: pe.machine,
+        )
+          ..grip = pe.grip
+          ..fatiguePct = -1;
+        plan.exercises.removeAt(i);
+        // 같은 구역 본 운동 맨 앞에(이미 한 운동이라 순서상 먼저).
+        final sec = SessionGenerator.sectionOf(main);
+        var at = plan.exercises.indexWhere((e) => !e.warmup && SessionGenerator.sectionOf(e) == sec);
+        if (at < 0) at = plan.exercises.lastIndexWhere((e) => e.warmup) + 1;
+        plan.exercises.insert(at, main);
+        plan.custom = true;
+        i--;
+      }
+    }
+  }
+
   void _learnWarmups() {
     final u = currentUser;
     if (u == null) return;
@@ -753,6 +794,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _save() async {
     _registerCustomMoves();
+    _promoteWarmups();
     _learnWarmups();
     _learnOneSide();
     _applyFatigue();
