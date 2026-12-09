@@ -12,6 +12,7 @@ import 'widgets/plan_overview.dart';
 import 'friends_screen.dart';
 import 'widgets/gym_update_banner.dart';
 import 'widgets/week_strip.dart';
+import 'widgets/profile_button.dart';
 
 class TodayScreen extends StatelessWidget {
   const TodayScreen({super.key});
@@ -60,6 +61,7 @@ class TodayScreen extends StatelessWidget {
               const PopupMenuItem(value: 'calendar', child: Text('달력 전체 보기')),
             ],
           ),
+          const ProfileButton(),
         ],
       ),
       body: Column(

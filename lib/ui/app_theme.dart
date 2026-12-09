@@ -58,7 +58,7 @@ enum AppThemeStyle {
 
   /// 모서리 반지름. 카드·입력창·버튼이 모두 이 값을 따른다.
   double get radius => switch (this) {
-        AppThemeStyle.basic => 16,
+        AppThemeStyle.basic => 20,
         AppThemeStyle.cute => 28,
         AppThemeStyle.tough => 4,
         AppThemeStyle.marine => 2,
@@ -256,7 +256,7 @@ const _marineQuotes = [
 
 /// 테마 하나를 ThemeData 로 만든다. 세 디자인 모두 라이트/다크를 지원한다.
 ThemeData buildAppTheme(AppThemeStyle style, Brightness brightness) {
-  final t = _buildBaseTheme(style, brightness);
+  final t = _modernize(_buildBaseTheme(style, brightness), style);
   // 화면 배경은 테마별 그림(ThemeBackdrop)이 페이지마다 깔리므로 Scaffold 는 투명하게.
   const defaults = PageTransitionsTheme();
   return t.copyWith(
@@ -669,4 +669,93 @@ ThemeData _buildBaseTheme(AppThemeStyle style, Brightness brightness) {
         dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: 1),
       );
   }
+}
+
+/// 모든 디자인에 공통으로 얹는 요즘 스타일: 넉넉한 버튼, 배경을 채운 입력창, 떠 있는 알림,
+/// 굵고 자간 좁은 제목, 납작한 앱바. 테마마다 정한 모양·색은 그대로 두고 비어 있는 것만 채운다.
+ThemeData _modernize(ThemeData t, AppThemeStyle style) {
+  final cs = t.colorScheme;
+  final r = style.radius;
+  final soft = style == AppThemeStyle.basic || style == AppThemeStyle.mono;
+  // 제목: 기본·모노는 굵게 + 자간 좁게(다른 테마는 자기 글꼴 성격 유지).
+  var text = t.textTheme;
+  if (soft) {
+    TextStyle? tight(TextStyle? s, FontWeight w, double ls) => s?.copyWith(fontWeight: w, letterSpacing: ls);
+    text = text.copyWith(
+      displaySmall: tight(text.displaySmall, FontWeight.w800, -1),
+      headlineLarge: tight(text.headlineLarge, FontWeight.w800, -0.8),
+      headlineMedium: tight(text.headlineMedium, FontWeight.w800, -0.6),
+      headlineSmall: tight(text.headlineSmall, FontWeight.w700, -0.5),
+      titleLarge: tight(text.titleLarge, FontWeight.w700, -0.4),
+      titleMedium: tight(text.titleMedium, FontWeight.w700, -0.2),
+      titleSmall: tight(text.titleSmall, FontWeight.w600, -0.1),
+      labelLarge: tight(text.labelLarge, FontWeight.w600, 0),
+    );
+  }
+  final btnShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(r >= 16 ? 14 : r));
+  ButtonStyle common() => ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(Size(64, 46)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 20, vertical: 12)),
+        shape: WidgetStatePropertyAll(btnShape),
+        textStyle: WidgetStatePropertyAll(text.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+      );
+  ButtonStyle merged(ButtonStyle? own) => own == null ? common() : own.merge(common());
+  final fieldRadius = BorderRadius.circular(style == AppThemeStyle.cute ? 18 : (r >= 12 ? 14 : r));
+  OutlineInputBorder field(Color c, [double w = 1]) => OutlineInputBorder(borderRadius: fieldRadius, borderSide: BorderSide(color: c, width: w));
+  final nav = t.navigationBarTheme;
+  return t.copyWith(
+    textTheme: text,
+    appBarTheme: t.appBarTheme.copyWith(
+      centerTitle: false,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      titleTextStyle: t.appBarTheme.titleTextStyle ?? text.titleLarge?.copyWith(color: cs.onSurface, fontSize: 21),
+    ),
+    filledButtonTheme: FilledButtonThemeData(style: merged(t.filledButtonTheme.style)),
+    elevatedButtonTheme: ElevatedButtonThemeData(style: merged(t.elevatedButtonTheme.style)),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: merged(t.outlinedButtonTheme.style)),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: field(Colors.transparent),
+      enabledBorder: field(cs.outlineVariant.withValues(alpha: 0.5)),
+      focusedBorder: field(cs.primary, 1.6),
+      errorBorder: field(cs.error),
+      focusedErrorBorder: field(cs.error, 1.6),
+    ),
+    cardTheme: t.cardTheme.copyWith(clipBehavior: Clip.antiAlias),
+    snackBarTheme: t.snackBarTheme.copyWith(
+      behavior: SnackBarBehavior.floating,
+      shape: t.snackBarTheme.shape ?? RoundedRectangleBorder(borderRadius: BorderRadius.circular(r >= 12 ? 14 : r)),
+      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+    ),
+    dialogTheme: t.dialogTheme.copyWith(
+      shape: t.dialogTheme.shape ?? RoundedRectangleBorder(borderRadius: BorderRadius.circular(r >= 12 ? 24 : r)),
+    ),
+    bottomSheetTheme: t.bottomSheetTheme.copyWith(
+      shape: t.bottomSheetTheme.shape ?? RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(r >= 12 ? 24 : r))),
+      showDragHandle: t.bottomSheetTheme.showDragHandle,
+    ),
+    chipTheme: t.chipTheme.copyWith(
+      shape: t.chipTheme.shape ?? RoundedRectangleBorder(borderRadius: BorderRadius.circular(r >= 12 ? 10 : r)),
+      labelStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+    ),
+    navigationBarTheme: nav.copyWith(
+      height: 70,
+      elevation: 0,
+      indicatorShape: nav.indicatorShape ?? const StadiumBorder(),
+      labelTextStyle: nav.labelTextStyle ??
+          WidgetStateProperty.resolveWith((s) => text.labelMedium?.copyWith(
+                fontWeight: s.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500,
+                color: s.contains(WidgetState.selected) ? cs.onSurface : cs.onSurfaceVariant,
+              )),
+    ),
+    listTileTheme: t.listTileTheme.copyWith(
+      contentPadding: t.listTileTheme.contentPadding ?? const EdgeInsets.symmetric(horizontal: 16),
+      titleTextStyle: t.listTileTheme.titleTextStyle ?? text.titleMedium?.copyWith(fontSize: 15.5, color: cs.onSurface),
+    ),
+    dividerTheme: t.dividerTheme.copyWith(space: t.dividerTheme.space ?? 24),
+    sliderTheme: t.sliderTheme.copyWith(trackHeight: t.sliderTheme.trackHeight ?? 5),
+  );
 }

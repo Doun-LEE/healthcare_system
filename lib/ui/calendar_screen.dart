@@ -12,6 +12,7 @@ import 'day_page.dart';
 import 'day_plan_view.dart';
 import 'widgets/place.dart';
 import 'widgets/partner_widgets.dart';
+import 'widgets/profile_button.dart';
 
 /// 월간 달력. 탭=상세, 길게 누르기=휴식 토글, 상단 버튼으로 주/월 생성.
 class CalendarScreen extends StatefulWidget {
@@ -129,6 +130,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               PopupMenuItem(value: 'clear', child: Text('오늘 이후 미완료 계획 삭제')),
             ],
           ),
+          if (!Navigator.of(context).canPop()) const ProfileButton(),
         ],
       ),
       body: Column(

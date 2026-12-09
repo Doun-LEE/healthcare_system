@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import 'widgets/deload.dart';
 import 'widgets/muscle_heat.dart';
 import 'widgets/seg_label.dart';
+import 'widgets/profile_button.dart';
 
 /// 기록 탭: 완료한 세션으로 부위별 밸런스, 주간 빈도, 주요 운동 무게 추이.
 class StatsScreen extends StatefulWidget {
@@ -35,6 +36,7 @@ class _StatsScreenState extends State<StatsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('기록 · 밸런스'),
+        actions: const [ProfileButton()],
         // 기간 고르기는 제목 아래 한 줄(앱바 오른쪽에 두면 좁은 폰에서 글자가 깨짐).
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(48),

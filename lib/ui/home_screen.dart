@@ -15,9 +15,11 @@ import 'widgets/partner_widgets.dart';
 import 'friends_screen.dart';
 import 'widgets/gym_update_banner.dart';
 import 'widgets/week_strip.dart';
+import 'widgets/profile_button.dart';
 
 // 하단 탭 순서: 홈 · 오늘 · 기록 · 헬스장 · 내 정보
-const _tabToday = 1, _tabStats = 2, _tabProfile = 4;
+// 하단 탭 순서: 오늘 · 달력 · 홈 · 기록 · 헬스장 (내 정보는 오른쪽 위 버튼).
+const _tabToday = 0, _tabStats = 3;
 
 /// 홈: 오늘 운동 요약, 이번 주 현황, 파트너, 바로가기.
 class HomeScreen extends StatelessWidget {
@@ -60,7 +62,8 @@ class HomeScreen extends StatelessWidget {
             ),
             onPressed: () => FriendsScreen.open(context),
           ),
-          IconButton(tooltip: '동기화', icon: Icon(state.cloudSignedIn ? Icons.cloud_done_outlined : Icons.cloud_off_outlined), onPressed: state.cloudSignedIn ? () => state.syncNow() : () => onGoToTab(_tabProfile)),
+          IconButton(tooltip: '동기화', icon: Icon(state.cloudSignedIn ? Icons.cloud_done_outlined : Icons.cloud_off_outlined), onPressed: state.cloudSignedIn ? () => state.syncNow() : () => ProfileButton.open(context)),
+          const ProfileButton(),
         ],
       ),
       body: ListView(
@@ -73,7 +76,7 @@ class HomeScreen extends StatelessWidget {
           const InboxBanner(),
           const GymUpdateBanner(),
           const SizedBox(height: 6),
-          LevelCard(profile: user, compact: true, onTap: () => PartnerProfileScreen.openMine(context, onEdit: () => onGoToTab(_tabProfile))),
+          LevelCard(profile: user, compact: true, onTap: () => PartnerProfileScreen.openMine(context, onEdit: () => ProfileButton.open(context))),
           const SizedBox(height: 6),
 
           // 오늘 운동 카드

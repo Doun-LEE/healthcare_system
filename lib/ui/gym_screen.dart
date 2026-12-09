@@ -19,6 +19,7 @@ import 'widgets/real_photos.dart';
 import 'widgets/exercise_sheet.dart';
 import 'widgets/app_sheet.dart';
 import 'widgets/seg_label.dart';
+import 'widgets/profile_button.dart';
 
 /// '기구 수정하기' 모드. 켜야만 기구 빼기(휴지통·밀어서 빼기)가 보인다(실수로 지우지 않게).
 final _equipEditing = ValueNotifier(false);
@@ -84,6 +85,7 @@ class GymScreen extends StatelessWidget {
               if (gym != null) const PopupMenuItem(value: 'delete', child: Text('이 헬스장 삭제')),
             ],
           ),
+          const ProfileButton(),
         ],
       ),
       floatingActionButton: gym == null
