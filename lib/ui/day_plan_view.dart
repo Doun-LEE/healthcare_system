@@ -12,6 +12,7 @@ import '../services/partner.dart';
 import 'widgets/deload.dart';
 import 'widgets/style_map.dart';
 import '../data/catalog.dart';
+import '../engine/gear.dart';
 import '../engine/load_estimator.dart';
 import '../engine/session_generator.dart';
 import '../engine/set_advice.dart';
@@ -1181,6 +1182,8 @@ class _ExerciseCard extends StatelessWidget {
                               style: text.bodySmall?.copyWith(color: pe.personal ? cs.secondary : cs.tertiary)),
                         if (pe.fatiguePct > 0)
                           Text('앞 운동 피로 반영 · 무게 −${pe.fatiguePct}%', style: text.bodySmall?.copyWith(color: cs.tertiary)),
+                        if (pe.gearPct > 0)
+                          Text(_gearLine(state, pe), style: text.bodySmall?.copyWith(color: cs.tertiary)),
                         if (plan.partnerName != null && !isCardio && _memberWeights(context, plan, pe).isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 2),
@@ -2043,4 +2046,17 @@ class _CardioStatsLine extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// 장비로 올린 무게 한 줄. 예) "🛡 복압 벨트·스트랩 착용 · 무게 +10%".
+String _gearLine(AppState state, PlannedExercise pe) {
+  final u = state.currentUser;
+  final ex = exerciseById(pe.exerciseId);
+  var names = '장비';
+  if (u != null && ex != null) {
+    final c = u.cautions.difference(u.injuries);
+    final list = {...gearFor(ex, u.gear), ...gearEasing(ex, u.gear, c)}.map((g) => g.label).toList();
+    if (list.isNotEmpty) names = list.join('·');
+  }
+  return '🛡 $names 착용 · 무게 +${pe.gearPct}%';
 }

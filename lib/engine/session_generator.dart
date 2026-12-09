@@ -17,6 +17,7 @@ import 'dart:math';
 import '../data/body_model.dart';
 import '../data/catalog.dart';
 import '../models/models.dart';
+import 'gear.dart';
 import 'load_estimator.dart';
 import 'splits.dart';
 
@@ -723,6 +724,9 @@ class SessionGenerator {
             ? ex.emphasis.join(', ')
             : '마지막 수행 ${(req.now ?? DateTime.now()).difference(prog.lastPerformed!).inDays}일 전 · ${ex.emphasis.join(', ')}';
     if (tired && weight > 0 && careful.isEmpty) weight = max(step > 0 ? step : 0.0, LoadEstimator.roundTo(ex.scaleLoad(weight, 0.9), step));
+    // 보조 장비(벨트·스트랩 등)를 차면 걸리는 운동은 무게를 조금 더. 주의 부위를 보호하는 장비면 주의 감량도 덜.
+    final gear = weight > 0 ? gearPct(ex, req.profile.gear, req.cautions) : 0;
+    if (gear > 0) weight = gearScale(weight, 100, 100 + gear, step);
     final firstHere = otherMachine == null ? '' : '이 기구는 처음 · 무게는 $otherMachine 기준, 1세트 해 보고 맞춰요 · ';
     final note = firstHere + (careful.isEmpty
         ? (tired ? '회복 중인 근육 · 세트 -1, 무게 90% · $baseNote' : baseNote)
@@ -737,7 +741,8 @@ class SessionGenerator {
       machine: machine,
     )
       ..grip = prog?.lastGrip != null && gripFor(ex.id, equipment) != null ? prog!.lastGrip : null
-      ..oneSide = (prog?.lastOneSide ?? false) && canDoOneSide(ex);
+      ..oneSide = (prog?.lastOneSide ?? false) && canDoOneSide(ex)
+      ..gearPct = gear;
   }
 
   /// 세트별 무게·횟수 배치. [top]은 본 세트 무게, [reps]는 본 세트 횟수.

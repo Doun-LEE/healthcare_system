@@ -6,6 +6,7 @@ library;
 import 'dart:convert';
 
 import '../data/catalog.dart' show exerciseById;
+import '../engine/gear.dart' show Gear;
 
 /// 운동 부위. 요구사항 6번의 7개 부위를 그대로 사용한다.
 enum MuscleGroup {
@@ -440,7 +441,9 @@ class UserProfile {
     Set<InjuryArea>? injuries,
     Set<InjuryArea>? cautions,
     this.theme = 'basic',
-  })  : fixedSets = fixedSets ?? [],
+    Set<Gear>? gear,
+  })  : gear = gear ?? {},
+        fixedSets = fixedSets ?? [],
         daySets = daySets ?? {},
         plateauReset = plateauReset ?? {},
         warmupWeights = warmupWeights ?? {},
@@ -606,6 +609,9 @@ class UserProfile {
   /// 주의 부위: 빼지 않고 무게를 낮추고 횟수를 늘려 재활 느낌으로 넣는다.
   final Set<InjuryArea> cautions;
 
+  /// 운동할 때 차는 보조 장비(벨트·스트랩 등). 걸리는 운동은 무게를 조금 더 잡는다.
+  final Set<Gear> gear;
+
   /// 앱 디자인: 'basic'(기본) · 'cute'(귀여운) · 'tough'(상남자). 프로필에 저장돼 기기 간 동기화.
   String theme;
 
@@ -664,6 +670,7 @@ class UserProfile {
         'goal': goal.name,
         'injuries': injuries.map((i) => i.name).toList(),
         if (cautions.isNotEmpty) 'cautions': cautions.map((i) => i.name).toList(),
+        if (gear.isNotEmpty) 'gear': gear.map((g) => g.name).toList(),
         'theme': theme,
       };
 
@@ -746,6 +753,7 @@ class UserProfile {
             .whereType<InjuryArea>()
             .toSet(),
         theme: (j['theme'] as String?) ?? 'basic',
+        gear: ((j['gear'] as List?) ?? const []).map((v) => Gear.tryParse(v as String)).whereType<Gear>().toSet(),
       );
 }
 
@@ -1347,6 +1355,9 @@ class PlannedExercise {
   /// 앞서 한 운동 피로로 덜어 낸 %(0이면 없음, -1이면 직접 고쳐서 더는 안 건드림).
   int fatiguePct = 0;
 
+  /// 보조 장비(벨트·스트랩 등)로 올려 둔 %. 진행 계산 때는 빼고 본다.
+  int gearPct = 0;
+
   /// 피로를 덜기 전 세트별 무게(되돌릴 때). 덜지 않았으면 null.
   List<double>? fresh;
 
@@ -1376,6 +1387,7 @@ class PlannedExercise {
         if (fromSet != null) 'fromSet': fromSet,
         if (grip != null) 'grip': grip,
         if (fatiguePct != 0) 'fatigue': fatiguePct,
+        if (gearPct != 0) 'gearPct': gearPct,
         if (fresh != null) 'fresh': fresh,
       };
 
@@ -1399,6 +1411,7 @@ class PlannedExercise {
         ..fromSet = j['fromSet'] as String?
         ..grip = j['grip'] as String?
         ..fatiguePct = (j['fatigue'] as int?) ?? 0
+        ..gearPct = (j['gearPct'] as int?) ?? 0
         ..fresh = (j['fresh'] as List?)?.map((e) => (e as num).toDouble()).toList();
 
   /// 같은 운동을 몇 가지만 바꾼 복사본.
@@ -1418,7 +1431,8 @@ class PlannedExercise {
         machine: clearMachine ? null : machine,
       )
         ..fromSet = fromSet
-        ..grip = grip;
+        ..grip = grip
+        ..gearPct = gearPct;
 }
 
 enum DayKind { workout, rest }

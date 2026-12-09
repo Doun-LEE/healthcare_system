@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../data/catalog.dart';
+import '../engine/gear.dart';
 import '../engine/load_estimator.dart';
 import '../engine/splits.dart';
 import '../engine/session_generator.dart';
@@ -167,6 +168,19 @@ class ProfileScreen extends StatelessWidget {
                   ..addAll(cau);
               }),
             ),
+            const SizedBox(height: 14),
+            Text('차는 보조 장비', style: text.labelLarge),
+            Text('걸리는 운동은 무게를 조금 더 잡아요(벨트·스트랩 +5%, 손목·무릎 보호대 +3%). 주의 부위를 보호하는 장비를 차면 그 부위 주의 감량도 덜 해요.',
+                style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 4),
+            Wrap(spacing: 6, runSpacing: 4, children: [
+              for (final g in Gear.values)
+                FilterChip(
+                  label: Text(g.label),
+                  selected: u.gear.contains(g),
+                  onSelected: (on) => _edit(state, (p) => on ? p.gear.add(g) : p.gear.remove(g)),
+                ),
+            ]),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),

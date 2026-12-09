@@ -3,6 +3,7 @@ library;
 
 import '../engine/alcohol.dart';
 import '../engine/fatigue.dart';
+import '../engine/gear.dart';
 import '../engine/plan_overview.dart';
 import '../engine/plateau.dart';
 import '../engine/training_style.dart';
@@ -498,7 +499,7 @@ class AppState extends ChangeNotifier {
             note: '${gym.name}: ${pe.equipmentType.label} 대신 ${eq.label}',
             personal: pe.personal,
             cardio: pe.cardio,
-          );
+          )..gearPct = pe.gearPct;
           msgs.add('${ex.name}: ${pe.equipmentType.label} → ${eq.label}');
         }
         continue;
@@ -526,7 +527,7 @@ class AppState extends ChangeNotifier {
         ),
         note: '${gym.name}에 ${pe.equipmentType.label} 없음 → ${ex.name} 대체',
         personal: pe.personal,
-      );
+      )..gearPct = base.gearPct;
       msgs.add('${ex.name} → ${alt.name} (${eq.label})');
     }
     plan.gymId = gymId;
@@ -797,6 +798,7 @@ class AppState extends ChangeNotifier {
     _promoteWarmups();
     _learnWarmups();
     _learnOneSide();
+    _syncGear();
     _applyFatigue();
     _awakenCatchUp();
     _applyFixedSets();
@@ -2965,7 +2967,9 @@ class AppState extends ChangeNotifier {
       personal: personal,
       machine: base.machine,
       oneSide: base.oneSide,
-    )..grip = base.grip;
+    )
+      ..grip = base.grip
+      ..gearPct = base.gearPct;
     // 같은 구역(웨이트/복근/유산소)의 마지막 뒤에 넣는다.
     final sec = SessionGenerator.sectionOf(planned);
     final idx = plan.exercises.lastIndexWhere((p) => SessionGenerator.sectionOf(p) == sec);
@@ -3277,6 +3281,8 @@ class AppState extends ChangeNotifier {
         target = mw;
         // 주의 부위로 가볍게 처방한 운동은 그대로 가볍게.
         if ((pe.note ?? '').contains('주의 · 가볍게')) target = ex.scaleLoad(target, 0.6);
+        // 장비로 올린 운동은 그대로 올려 둔다.
+        if (pe.gearPct > 0) target = target * (100 + pe.gearPct) / 100;
       } else {
         final gen = SessionGenerator(SessionRequest(
           groups: [ex.group],
@@ -3520,6 +3526,62 @@ class AppState extends ChangeNotifier {
     return plan;
   }
 
+  /// 장비(벨트·스트랩 등)로 올린 %를 뺀 복사본(처방·수행 무게 모두). 진행 계산용.
+  PlannedExercise _ungear(PlannedExercise pe, Exercise ex, Map<EquipmentType, double> steps) {
+    final step = steps[pe.equipmentType] ?? ex.loadType.increment;
+    double down(double w) => w <= 0 ? w : gearScale(w, 100 + pe.gearPct, 100, step);
+    return pe.copyWith(sets: [
+      for (final s in pe.sets)
+        SetEntry(
+          targetReps: s.targetReps,
+          targetWeight: down(s.targetWeight),
+          doneReps: s.doneReps,
+          doneWeight: s.doneWeight == null ? null : down(s.doneWeight!),
+          completed: s.completed,
+          level: s.level,
+          doneLevel: s.doneLevel,
+          extra: s.extra,
+          speed: s.speed,
+          doneSpeed: s.doneSpeed,
+        ),
+    ])
+      ..gearPct = 0;
+  }
+
+  /// 오늘부터 아직 안 한 운동 무게를 지금 장비 %에 맞춘다(장비·주의 부위를 바꾸거나 장비 없이 만든 운동).
+  void _syncGear() {
+    final u = currentUser;
+    if (u == null) return;
+    final cautions = u.cautions.difference(u.injuries);
+    for (final p in myPlans) {
+      if (p.isFinished || p.isRest || dateOnly(p.date).isBefore(dateOnly(today))) continue;
+      final steps = stepForPlan(p);
+      for (final pe in p.exercises) {
+        if (pe.warmup || pe.anyCompleted) continue;
+        final ex = exerciseById(pe.exerciseId);
+        if (ex == null) continue;
+        final want = pe.sets.any((s) => s.targetWeight > 0) ? gearPct(ex, u.gear, cautions) : 0;
+        if (want == pe.gearPct) continue;
+        final step = steps[pe.equipmentType] ?? ex.loadType.increment;
+        final r = (100 + want) / (100 + pe.gearPct);
+        for (var i = 0; i < pe.sets.length; i++) {
+          final s = pe.sets[i];
+          if (s.targetWeight <= 0) continue;
+          pe.sets[i] = SetEntry(
+            targetReps: s.targetReps,
+            targetWeight: gearScale(s.targetWeight, 100 + pe.gearPct, 100 + want, step),
+            level: s.level,
+            speed: s.speed,
+            extra: s.extra,
+          );
+        }
+        final fr = pe.fresh;
+        if (fr != null) pe.fresh = [for (final w in fr) w * r];
+        pe.gearPct = want;
+      }
+    }
+  }
+
   /// 무게 배율만 [from] → [to]로 바꾼 복사본. 피로로 덜어 둔 무게는 덜기 전 무게 기준으로 바꾸고
   /// 피로는 저장할 때 다시 계산되게 한다. 85% 미만으로 낮춘 날은 횟수 +2(생성기와 같은 규칙).
   PlannedExercise _rescale(PlannedExercise pe, double from, double to, {Map<EquipmentType, double> steps = const {}}) {
@@ -3554,10 +3616,12 @@ class AppState extends ChangeNotifier {
     final now = DateTime.now();
     plan.rpe = rpe;
     final progressed = <String>{};
-    for (final pe in plan.exercises) {
-      if (!pe.anyCompleted || pe.warmup || pe.skipMine) continue;
-      final ex = exerciseById(pe.exerciseId);
+    for (final pe0 in plan.exercises) {
+      if (!pe0.anyCompleted || pe0.warmup || pe0.skipMine) continue;
+      final ex = exerciseById(pe0.exerciseId);
       if (ex == null) continue;
+      // 장비로 올린 무게는 빼고 진행을 계산한다(안 그러면 할 때마다 장비 %만큼 기준이 오른다).
+      final pe = pe0.gearPct > 0 ? _ungear(pe0, ex, stepForPlan(plan)) : pe0;
       // 처음 하는 운동의 기준 무게. 컨디션으로 낮춘 날이면 배율을 되돌려 평소 무게로 잡는다.
       final top = pe.topSet;
       // 앞 운동 피로로 덜어 둔 무게였으면 덜기 전 무게로.
@@ -4183,7 +4247,8 @@ class AppState extends ChangeNotifier {
             oneSide: base.oneSide,
           )
             ..fromSet = f.id
-            ..grip = base.grip);
+            ..grip = base.grip
+            ..gearPct = base.gearPct);
         }
         p.setsApplied[f.id] = f.signature;
         changed = true;
@@ -5084,7 +5149,9 @@ class AppState extends ChangeNotifier {
                   ),
             ],
             note: '${source.date.month}/${source.date.day} 루틴 그대로',
-          )..grip = e.grip,
+          )
+            ..grip = e.grip
+            ..gearPct = e.gearPct,
     ]..removeWhere((e) => e.sets.isEmpty);
     if (exercises.isEmpty) return null;
     final title = '${source.displayTitle.split(' · ').first} (${source.date.month}/${source.date.day} 복사)';
