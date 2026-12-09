@@ -4356,9 +4356,10 @@ class AppState extends ChangeNotifier {
   /// 술자리 배율을 루틴에 반영(이미 곱해 둔 배율은 나눠서 되돌린 뒤 새 배율). 바뀌면 true.
   static bool syncAlcohol(DayPlan plan, AlcoholAdvice? a) {
     if (plan.isRest || plan.isFinished || plan.isStarted || plan.exercises.any((e) => e.anyCompleted)) return false;
-    final wantV = a?.volume ?? 1.0;
-    final wantL = a?.load ?? 1.0;
     final curV = plan.alcVolume <= 0 ? 1.0 : plan.alcVolume;
+    // 컨디션 카드에서 시간을 직접 정해 적용한 날은 세트 수(시간)를 그대로 두고 무게만.
+    final wantV = plan.budgetMinutes != null ? curV : a?.volume ?? 1.0;
+    final wantL = a?.load ?? 1.0;
     final curL = plan.alcLoad <= 0 ? 1.0 : plan.alcLoad;
     if ((wantV - curV).abs() < 0.01 && (wantL - curL).abs() < 0.01) return false;
     final sameSets = plan.partnerName != null; // 파트너 날은 세트 수를 서로 맞춰 두므로 무게만

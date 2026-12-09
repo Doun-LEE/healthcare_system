@@ -69,4 +69,13 @@ void main() {
     }
     expect(out.length, p.exercises.length);
   });
+
+  test('디로드 중에도 컨디션 카드로 정한 시간은 그대로(무게만 가볍게)', () async {
+    final s = await _state();
+    s.planOn(s.today)!.custom = false;
+    await s.startDeload();
+    final p = (await s.applyCondition(s.today, condition: 8, loadFactor: 1.0, minutes: 120))!;
+    expect(s.planOn(s.today)!.estimatedMinutes, greaterThan(100));
+    expect(p.alcLoad, lessThan(1.0));
+  });
 }

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../engine/alcohol.dart';
 import '../../models/models.dart';
 import '../../state/app_state.dart';
 import 'app_sheet.dart';
@@ -63,13 +62,10 @@ class _ConditionCardState extends State<ConditionCard> {
             : _round10(context.read<AppState>().currentUser?.sessionMinutes ?? 90));
   }
 
-  /// 정한 시간과 실제 예상 시간이 다르면 왜 다른지 같이 보여준다(디로드·술자리로 세트를 줄인 날).
-  String _timeText(DayPlan p, AlcoholAdvice? cut) {
+  /// 정한 시간과 실제 예상 시간이 많이 다르면 둘 다 보여준다.
+  String _timeText(DayPlan p) {
     final b = p.budgetMinutes;
     if (b == null || (b - p.estimatedMinutes).abs() <= 10) return '약 ${p.estimatedMinutes}분';
-    if (cut != null && cut.volume < 1) {
-      return '$b분 → 세트 ${(cut.volume * 100).round()}%(${cut.label})라 약 ${p.estimatedMinutes}분';
-    }
     return '$b분 중 약 ${p.estimatedMinutes}분';
   }
 
@@ -125,7 +121,7 @@ class _ConditionCardState extends State<ConditionCard> {
                         Text('오늘 컨디션', style: text.titleMedium),
                         Text(
                           applied
-                              ? '${p.condition}/10 ${conditionLabel(p.condition!)} · 무게 ${(p.loadFactor * 100).round()}% · ${_timeText(p, cut)}'
+                              ? '${p.condition}/10 ${conditionLabel(p.condition!)} · 무게 ${(p.loadFactor * 100).round()}% · ${_timeText(p)}'
                               : '시작 전에 컨디션·운동 시간을 맞추면 오늘 무게가 조정됩니다',
                           style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                         ),
@@ -172,8 +168,8 @@ class _ConditionCardState extends State<ConditionCard> {
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text(
                       context.read<AppState>().deloadOn(p.date)
-                          ? '디로드 주라 시간을 정해도 세트는 ${(cut.volume * 100).round()}%로 줄어요. 정한 시간을 다 쓰려면 위의 "디로드 그만하기"를 누르세요.'
-                          : '${cut.label} 때문에 시간을 정해도 세트는 ${(cut.volume * 100).round()}%로 줄어요.',
+                          ? '디로드 주예요. 여기서 적용하면 세트는 정한 시간대로 두고 무게만 가볍게 해요.'
+                          : '${cut.label}: 여기서 적용하면 세트는 정한 시간대로 두고 무게만 가볍게 해요.',
                       style: text.bodySmall?.copyWith(color: cs.secondary)),
                 ),
               if (p.custom && p.partnerName == null)
