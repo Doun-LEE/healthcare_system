@@ -7,6 +7,7 @@ import '../engine/muscle_stats.dart';
 import '../engine/stats.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
+import 'day_page.dart';
 import 'widgets/deload.dart';
 import 'widgets/muscle_heat.dart';
 import 'widgets/seg_label.dart';
@@ -30,6 +31,10 @@ class _StatsScreenState extends State<StatsScreen> {
     final s = Stats.summarize(state.myPlans, from: from, to: to);
     final ms = MuscleStats.compute(state.myPlans, from: from, to: to);
     final days = s.days;
+    final (pf, pt, prevLabel) = _previous(_period, from, to);
+    final prev = Stats.summarize(state.myPlans, from: pf, to: pt);
+    final daySets = _setsByDay(state.myPlans, from, to);
+    final hasAny = state.myPlans.any((p) => p.isFinished && !p.isRest);
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
@@ -57,121 +62,298 @@ class _StatsScreenState extends State<StatsScreen> {
           ),
         ),
       ),
-      body: s.sessions == 0
-          ? Center(
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          if (s.sessions == 0)
+            Card(
+              margin: const EdgeInsets.only(bottom: 12),
               child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.insights, size: 72, color: cs.primary),
-                    const SizedBox(height: 12),
-                    Text('아직 완료한 세션이 없어요', style: text.titleLarge),
-                    const SizedBox(height: 6),
-                    Text('운동을 끝내고 「운동 완료」를 누르면 여기에 밸런스와 무게 추이가 쌓입니다.',
-                        textAlign: TextAlign.center, style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-                  ],
-                ),
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-              children: [
-                // 요약 → 꾸준함·무게 → 부위 밸런스 → 쉬어 갈 때 → 근육 자세히
-                // 요약 타일
-                Card(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-                    child: Row(children: [
-                  _Tile(label: '세션', value: '${s.sessions}회'),
-                  _Tile(label: '세트', value: '${s.totalSets}'),
-                  _Tile(label: '총 볼륨', value: s.totalTonnage >= 1000 ? '${(s.totalTonnage / 1000).toStringAsFixed(1)}t' : '${s.totalTonnage.round()}kg'),
-                  _Tile(label: '평균 강도', value: s.avgRpe == null ? '-' : s.avgRpe!.toStringAsFixed(1)),
+                padding: const EdgeInsets.all(20),
+                child: Row(children: [
+                  Icon(Icons.insights, size: 40, color: cs.primary),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(hasAny ? '이 기간엔 끝낸 운동이 없어요' : '아직 완료한 세션이 없어요', style: text.titleMedium),
+                      const SizedBox(height: 2),
+                      Text(hasAny ? '기간을 바꿔 보거나, 운동을 끝내고 「운동 완료」를 누르면 쌓여요.' : '운동을 끝내고 「운동 완료」를 누르면 여기에 밸런스와 무게 추이가 쌓입니다.',
+                          style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                     ]),
                   ),
-                ),
-
-                // 주간 세션
-                _Card(
-                  title: '주간 세션 수',
-                  subtitle: '막대는 그 주에 끝낸 운동 횟수, 숫자는 세트예요.',
-                  child: _WeekBars(weeks: s.weeks),
-                ),
-
-                // 무게 추이
-                if (s.trends.isNotEmpty)
-                  _Card(
-                    title: '주요 운동 무게 추이',
-                    subtitle: '날마다 가장 무겁게 든 무게. 같은 운동을 2번 넘게 하면 보여요.',
-                    child: Column(
-                      children: [for (final t in s.trends) _TrendRow(trend: t)],
-                    ),
-                  ),
-                if (s.cardioMinutes > 0)
-                  _Card(
-                    title: '유산소',
-                    subtitle: '$days일 동안 총 ${s.cardioMinutes}분 · 주 평균 ${(s.cardioMinutes / (days / 7)).round()}분',
-                    child: const SizedBox.shrink(),
-                  ),
-                // 부위별 밸런스
-                _Card(
-                  title: '부위별 비율 (완료 세트 기준, ${from.month}/${from.day}~${to.month}/${to.day})',
-                  subtitle: s.sessions < 3
-                      ? '세션이 3회 이상 쌓이면 부족한 부위를 알려드려요.'
-                      : s.underTrained.isEmpty
-                          ? '골고루 하고 있어요.'
-                          : '${s.underTrained.map((g) => g.label).join('·')} 이(가) 다른 부위보다 적어요. 다음 루틴에 보강됩니다.',
-                  subtitleWarn: s.underTrained.isNotEmpty,
-                  child: _BalanceBars(summary: s),
-                ),
-
-                _Card(
-                  title: '정체기 · 디로드',
-                  subtitle: '기록이 멈춘 운동과, 쉬어 갈 때인지 알려 줘요.',
-                  child: const PlateauSection(),
-                ),
-
-                // 근육별 회복 상태(지금 기준)
-                _Card(
-                  title: '근육별 회복 상태',
-                  subtitle: '지금 기준. 피로한 근육부터 보여줘요.',
-                  child: MuscleRecoveryList(items: MuscleRecovery.compute(state.myPlans)),
-                ),
-
-                // 근육별 열지도(해부도)
-                _Card(
-                  title: '근육별 자극 · 해부도',
-                  subtitle: '근육 22개를 따로 세어 진할수록 많이 한 곳이에요.',
-                  child: MuscleHeatSection(stats: ms),
-                ),
-                if (!ms.watch.isEmpty)
-                  _Card(
-                    title: '워치·러닝 앱 기록',
-                    subtitle: '기록 사진으로 읽어 들인 ${ms.watch.sessions}개 유산소 기록의 합계예요.',
-                    child: WatchSummaryCard(watch: ms.watch),
-                  ),
-
-              ],
+                ]),
+              ),
             ),
+          if (s.sessions > 0) ...[
+            // 요약: 숫자 4개 + 지난 같은 기간 대비
+            Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
+                child: Column(children: [
+                  Row(children: [
+                    _Tile(label: '세션', value: '${s.sessions}회', now: s.sessions.toDouble(), before: prev.sessions.toDouble()),
+                    _Tile(label: '세트', value: '${s.totalSets}', now: s.totalSets.toDouble(), before: prev.totalSets.toDouble()),
+                    _Tile(label: '총 볼륨', value: _vol(s.totalTonnage), now: s.totalTonnage, before: prev.totalTonnage),
+                    _Tile(label: '평균 강도', value: s.avgRpe == null ? '-' : s.avgRpe!.toStringAsFixed(1)),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text('▲▼는 $prevLabel 같은 기간과 비교', style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
+                ]),
+              ),
+            ),
+
+            // 운동한 날(진할수록 세트 많음)
+            _Card(
+              title: '운동한 날',
+              subtitle: '${s.sessions}일 운동 · 진할수록 세트가 많은 날이에요. 누르면 그날 기록.',
+              child: _ActivityGrid(from: from, to: to, sets: daySets),
+            ),
+
+            // 무게 추이: 많이 오른 순
+            if (s.trends.isNotEmpty)
+              _Card(
+                title: '주요 운동 무게 추이',
+                subtitle: '${s.trends.where((t) => t.delta > 0).length}개 운동 무게가 올랐어요. 많이 오른 순.',
+                child: _Trends(trends: s.trends),
+              ),
+
+            // 부위별 밸런스
+            _Card(
+              title: '부위별 비율 (완료 세트 기준, ${from.month}/${from.day}~${to.month}/${to.day})',
+              subtitle: s.sessions < 3
+                  ? '세션이 3회 이상 쌓이면 부족한 부위를 알려드려요.'
+                  : s.underTrained.isEmpty
+                      ? '골고루 하고 있어요.'
+                      : '${s.underTrained.map((g) => g.label).join('·')} 이(가) 다른 부위보다 적어요. 다음 루틴에 보강됩니다.',
+              subtitleWarn: s.underTrained.isNotEmpty,
+              child: _BalanceBars(summary: s),
+            ),
+
+            // 주간 세션(주가 여러 개일 때만)
+            if (s.weeks.length > 1)
+              _Card(
+                title: '주간 세션 수',
+                subtitle: '막대는 그 주에 끝낸 운동 횟수, 숫자는 세트예요.',
+                child: _WeekBars(weeks: s.weeks),
+              ),
+            if (s.cardioMinutes > 0)
+              _Card(
+                title: '유산소',
+                subtitle: '$days일 동안 총 ${s.cardioMinutes}분 · 주 평균 ${(s.cardioMinutes / (days / 7)).round()}분',
+                child: const SizedBox.shrink(),
+              ),
+          ],
+
+          if (hasAny) ...[
+            _Card(
+              title: '정체기 · 디로드',
+              subtitle: '기록이 멈춘 운동과, 쉬어 갈 때인지 알려 줘요.',
+              child: const PlateauSection(),
+            ),
+            // 근육별 회복 상태(지금 기준)
+            _Card(
+              title: '근육별 회복 상태',
+              subtitle: '지금 기준. 피로한 근육부터 보여줘요.',
+              child: MuscleRecoveryList(items: MuscleRecovery.compute(state.myPlans)),
+            ),
+          ],
+
+          if (s.sessions > 0) ...[
+            // 근육별 열지도(해부도)
+            _Card(
+              title: '근육별 자극 · 해부도',
+              subtitle: '근육 22개를 따로 세어 진할수록 많이 한 곳이에요.',
+              child: MuscleHeatSection(stats: ms),
+            ),
+            if (!ms.watch.isEmpty)
+              _Card(
+                title: '워치·러닝 앱 기록',
+                subtitle: '기록 사진으로 읽어 들인 ${ms.watch.sessions}개 유산소 기록의 합계예요.',
+                child: WatchSummaryCard(watch: ms.watch),
+              ),
+          ],
+        ],
+      ),
     );
   }
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile({required this.label, required this.value});
-  final String label, value;
+String _vol(double t) => t >= 1000 ? '${(t / 1000).toStringAsFixed(1)}t' : '${t.round()}kg';
+
+/// 같은 길이의 지난 기간(이번 주 → 지난주 같은 요일까지, 이번 달 → 지난달 같은 날까지, 올해 → 작년 같은 날까지).
+(DateTime, DateTime, String) _previous(String period, DateTime from, DateTime to) {
+  switch (period) {
+    case 'week':
+      return (from.subtract(const Duration(days: 7)), to.subtract(const Duration(days: 7)), '지난주');
+    case 'month':
+      final pf = DateTime(from.year, from.month - 1, 1);
+      final lastDay = DateTime(from.year, from.month, 0).day;
+      return (pf, DateTime(pf.year, pf.month, min(to.day, lastDay)), '지난달');
+    default:
+      final pf = DateTime(from.year - 1, 1, 1);
+      return (pf, DateTime(to.year - 1, to.month, min(to.day, DateTime(to.year - 1, to.month + 1, 0).day)), '작년');
+  }
+}
+
+/// 날짜별 완료 세트 수(워밍업 빼고).
+Map<String, int> _setsByDay(List<DayPlan> plans, DateTime from, DateTime to) {
+  final out = <String, int>{};
+  for (final p in plans) {
+    if (!p.isFinished || p.isRest || p.date.isBefore(from) || p.date.isAfter(to)) continue;
+    var n = 0;
+    for (final e in p.exercises) {
+      if (e.warmup) continue;
+      n += e.sets.where((x) => x.completed).length;
+    }
+    out[dateKey(p.date)] = (out[dateKey(p.date)] ?? 0) + max(1, n);
+  }
+  return out;
+}
+
+/// 운동한 날 격자(주마다 한 줄, 일~토). 세트 많을수록 진하게.
+class _ActivityGrid extends StatelessWidget {
+  const _ActivityGrid({required this.from, required this.to, required this.sets});
+  final DateTime from, to;
+  final Map<String, int> sets;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final start = from.subtract(Duration(days: from.weekday % 7)); // 그 주 일요일
+    final weeks = (to.difference(start).inDays ~/ 7) + 1;
+    final maxSets = sets.values.fold<int>(1, max);
+    const wd = ['일', '월', '화', '수', '목', '금', '토'];
+    final big = weeks <= 6; // 주·달: 칸을 크게(날짜 숫자 표시)
+    return LayoutBuilder(builder: (c, bc) {
+      const gap = 3.0;
+      final labelW = big ? 0.0 : 14.0;
+      final cell = big
+          ? min(40.0, (bc.maxWidth - gap * 6) / 7)
+          : min(14.0, (bc.maxWidth - labelW - gap * (weeks - 1)) / weeks);
+      Widget box(DateTime d) {
+        final inRange = !d.isBefore(from) && !d.isAfter(to);
+        final n = sets[dateKey(d)] ?? 0;
+        final color = !inRange
+            ? Colors.transparent
+            : n == 0
+                ? cs.surfaceContainerHighest.withValues(alpha: 0.6)
+                : Color.lerp(cs.primary.withValues(alpha: 0.35), cs.primary, n / maxSets)!;
+        final child = Container(
+          width: cell,
+          height: cell,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(big ? 8 : 3)),
+          child: big && inRange
+              ? Text('${d.day}', style: text.labelSmall?.copyWith(color: n > 0 ? cs.onPrimary : cs.onSurfaceVariant, fontWeight: FontWeight.w700))
+              : null,
+        );
+        if (!inRange || n == 0) return child;
+        return Tooltip(
+          message: '${d.month}/${d.day} · $n세트',
+          child: InkWell(onTap: () => DayPage.open(context, d), borderRadius: BorderRadius.circular(8), child: child),
+        );
+      }
+
+      if (big) {
+        // 달력처럼: 위에 요일, 주마다 한 줄
+        return Column(children: [
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            for (final w in wd) SizedBox(width: cell, child: Text(w, textAlign: TextAlign.center, style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant))),
+          ]),
+          const SizedBox(height: 4),
+          for (var w = 0; w < weeks; w++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: gap),
+              child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                for (var i = 0; i < 7; i++) box(start.add(Duration(days: w * 7 + i))),
+              ]),
+            ),
+        ]);
+      }
+      // 올해: 가로로 주, 세로로 요일(깃허브 잔디처럼)
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Column(children: [
+            for (var i = 0; i < 7; i++)
+              SizedBox(
+                height: cell + gap,
+                width: labelW,
+                child: i.isOdd ? Text(wd[i], style: text.labelSmall?.copyWith(fontSize: 9, color: cs.onSurfaceVariant)) : null,
+              ),
+          ]),
+          for (var w = 0; w < weeks; w++)
+            Padding(
+              padding: EdgeInsets.only(right: w == weeks - 1 ? 0 : gap),
+              child: Column(children: [
+                for (var i = 0; i < 7; i++)
+                  Padding(padding: const EdgeInsets.only(bottom: gap), child: box(start.add(Duration(days: w * 7 + i)))),
+              ]),
+            ),
+        ]),
+      );
+    });
+  }
+}
+
+/// 무게 추이 목록: 많이 오른 순 5개, 나머지는 펼쳐서.
+class _Trends extends StatefulWidget {
+  const _Trends({required this.trends});
+  final List<LiftTrend> trends;
+
+  @override
+  State<_Trends> createState() => _TrendsState();
+}
+
+class _TrendsState extends State<_Trends> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = [...widget.trends]..sort((a, b) => (b.delta / max(1, b.first)).compareTo(a.delta / max(1, a.first)));
+    final shown = _all ? list : list.take(5).toList();
+    return Column(children: [
+      for (final t in shown) _TrendRow(trend: t),
+      if (list.length > 5)
+        TextButton(
+          onPressed: () => setState(() => _all = !_all),
+          child: Text(_all ? '접기' : '${list.length - 5}개 더 보기'),
+        ),
+    ]);
+  }
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({required this.label, required this.value, this.now, this.before});
+  final String label, value;
+  final double? now, before;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    String diff = ' ';
+    Color dc = cs.onSurfaceVariant;
+    if (now != null && before != null) {
+      if (before! > 0) {
+        final pct = ((now! - before!) / before! * 100).round();
+        diff = pct == 0 ? '−' : '${pct > 0 ? '▲' : '▼'}${pct.abs()}%';
+        dc = pct > 0 ? cs.primary : pct < 0 ? cs.error : cs.onSurfaceVariant;
+      } else if (now! > 0) {
+        diff = '새로';
+        dc = cs.primary;
+      }
+    }
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 3),
         child: Column(children: [
-          Text(value, style: text.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          Text(value, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
           Text(label, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+          Text(diff, style: text.labelSmall?.copyWith(color: dc, fontWeight: FontWeight.w700)),
         ]),
       ),
     );
@@ -262,8 +444,12 @@ class _BalanceBars extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 SizedBox(
-                  width: 96,
-                  child: Row(
+                  width: 100,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       if (under.contains(g.group)) Icon(Icons.arrow_downward, size: 14, color: cs.tertiary),
@@ -271,6 +457,7 @@ class _BalanceBars extends StatelessWidget {
                       const SizedBox(width: 4),
                       Text('${g.sets}세트', style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                     ],
+                  ),
                   ),
                 ),
               ],
@@ -303,7 +490,7 @@ class _WeekBars extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final maxS = weeks.fold<int>(0, (a, w) => max(a, w.sessions));
     return SizedBox(
-      height: 136,
+      height: 156,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -315,12 +502,14 @@ class _WeekBars extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     if (w.sessions > 0) Text('${w.sets}', style: text.labelSmall),
-                    Container(
+                    Flexible(
+                      child: Container(
                       height: maxS == 0 ? 2 : max(4, 70.0 * w.sessions / maxS),
                       decoration: BoxDecoration(
                         color: w.sessions == 0 ? cs.surfaceContainerHighest : cs.primary,
                         borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
                       ),
+                    ),
                     ),
                     const SizedBox(height: 4),
                     Text('${w.weekStart.month}/${w.weekStart.day}', style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
