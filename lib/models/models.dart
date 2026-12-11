@@ -441,6 +441,7 @@ class UserProfile {
     Set<InjuryArea>? injuries,
     Set<InjuryArea>? cautions,
     this.theme = 'basic',
+    this.oneSetEdit = false,
     Set<Gear>? gear,
   })  : gear = gear ?? {},
         fixedSets = fixedSets ?? [],
@@ -615,6 +616,9 @@ class UserProfile {
   /// 앱 디자인: 'basic'(기본) · 'cute'(귀여운) · 'tough'(상남자). 프로필에 저장돼 기기 간 동기화.
   String theme;
 
+  /// 처방 바꿀 때 그 세트만 바꿀지(아니면 다른 세트도 같은 만큼). 마지막 선택 기억.
+  bool oneSetEdit;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
@@ -672,6 +676,7 @@ class UserProfile {
         if (cautions.isNotEmpty) 'cautions': cautions.map((i) => i.name).toList(),
         if (gear.isNotEmpty) 'gear': gear.map((g) => g.name).toList(),
         'theme': theme,
+        if (oneSetEdit) 'oneSetEdit': true,
       };
 
   factory UserProfile.fromJson(Map<String, dynamic> j) => UserProfile(
@@ -753,6 +758,7 @@ class UserProfile {
             .whereType<InjuryArea>()
             .toSet(),
         theme: (j['theme'] as String?) ?? 'basic',
+        oneSetEdit: j['oneSetEdit'] == true,
         gear: ((j['gear'] as List?) ?? const []).map((v) => Gear.tryParse(v as String)).whereType<Gear>().toSet(),
       );
 }

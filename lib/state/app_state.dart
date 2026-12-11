@@ -229,13 +229,15 @@ class AppState extends ChangeNotifier {
       type == EquipmentType.dumbbell && pe != null && singleDumbbellIds.contains(pe.exerciseId);
 
   /// 앞으로 할 날의 처방(목표 무게·횟수)을 직접 바꾼다. 그 운동의 모든 세트에 적용.
-  /// 처방 바꾸기. [index] 세트를 고른 값으로 하고, 나머지 세트도 같은 만큼 옮긴다
+  /// 처방 바꾸기. [index] 세트를 고른 값으로 하고, 나머지 세트도 같은 만큼 옮긴다([onlyThis]면 그 세트만)
   /// (램프업처럼 세트마다 무게가 다르면 그 간격을 유지).
-  Future<void> setTarget(DayPlan plan, PlannedExercise pe, {int index = 0, int? reps, double? weight, int? level, int? speed}) async {
-    final ref = pe.sets[index.clamp(0, pe.sets.length - 1)];
+  Future<void> setTarget(DayPlan plan, PlannedExercise pe, {int index = 0, int? reps, double? weight, int? level, int? speed, bool onlyThis = false}) async {
+    final at = index.clamp(0, pe.sets.length - 1);
+    final ref = pe.sets[at];
     final dw = weight == null ? 0.0 : weight - ref.targetWeight;
     final dr = reps == null ? 0 : reps - ref.targetReps;
     for (var i = 0; i < pe.sets.length; i++) {
+      if (onlyThis && i != at) continue;
       final s0 = pe.sets[i];
       pe.sets[i] = SetEntry(
         targetReps: max(1, s0.targetReps + dr),

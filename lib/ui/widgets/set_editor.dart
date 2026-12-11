@@ -22,7 +22,14 @@ class SetEditorSheet extends StatefulWidget {
     this.initialLevel,
     this.initialSpeed,
     this.maxReps = 999,
+    this.onlyThis,
   });
+
+  /// null이 아니면 '이 세트만' 스위치를 보여 준다(처방 바꾸기). 결과는 [lastOnlyThis]로.
+  final bool? onlyThis;
+
+  /// 마지막으로 저장할 때 '이 세트만'이 켜져 있었는지.
+  static bool lastOnlyThis = false;
 
   final String title;
   final CardioLevelSpec? levelSpec;
@@ -54,6 +61,7 @@ class SetEditorSheet extends StatefulWidget {
     int? initialLevel,
     int? initialSpeed,
     int maxReps = 999,
+    bool? onlyThis,
   }) =>
       showAppSheet<(int, double, int?, int?)>(
         context: context,
@@ -73,6 +81,7 @@ class SetEditorSheet extends StatefulWidget {
           initialLevel: initialLevel,
           initialSpeed: initialSpeed,
           maxReps: maxReps,
+          onlyThis: onlyThis,
         ),
       );
 
@@ -88,6 +97,7 @@ class _SetEditorSheetState extends State<SetEditorSheet> {
   late int _weightIdx;
   /// 코드로 휠을 옮기는 동안엔 휠 이벤트를 무시한다(지나가는 칸으로 값이 바뀌지 않게).
   bool _moving = false;
+  late bool _onlyThis = widget.onlyThis ?? false;
   late final FixedExtentScrollController _repsCtrl;
   late final FixedExtentScrollController _weightCtrl;
   late int _level;
@@ -265,6 +275,15 @@ class _SetEditorSheetState extends State<SetEditorSheet> {
               _Nudge(label: '+1', onTap: () => _jumpR(_reps + 1)),
             ],
           ),
+          if (widget.onlyThis != null)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: const Text('이 세트만 바꾸기'),
+              subtitle: Text(_onlyThis ? '다른 세트는 그대로' : '꺼 두면 다른 세트도 같은 만큼 바뀌어요'),
+              value: _onlyThis,
+              onChanged: (v) => setState(() => _onlyThis = v),
+            ),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -279,7 +298,10 @@ class _SetEditorSheetState extends State<SetEditorSheet> {
               TextButton(onPressed: () => Navigator.pop(context), child: const Text('취소')),
               const SizedBox(width: 4),
               FilledButton.icon(
-                onPressed: () => Navigator.pop(context, (_reps, widget.showWeight ? _weight : 0.0, _spec == null ? null : _level, _spec2 == null ? null : _speed)),
+                onPressed: () {
+                  SetEditorSheet.lastOnlyThis = _onlyThis;
+                  Navigator.pop(context, (_reps, widget.showWeight ? _weight : 0.0, _spec == null ? null : _level, _spec2 == null ? null : _speed));
+                },
                 icon: const Icon(Icons.check),
                 label: const Text('저장'),
               ),

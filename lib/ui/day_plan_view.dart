@@ -1375,7 +1375,7 @@ class _ExerciseCard extends StatelessWidget {
     final result = await SetEditorSheet.show(
       context,
       title: planning
-          ? '${ex?.name ?? ''} ${i + 1}세트 기준 처방 바꾸기 (다른 세트도 같은 만큼)${basis.isEmpty ? '' : ' · $basis'}'
+          ? '${ex?.name ?? ''} ${i + 1}세트 처방 바꾸기${basis.isEmpty ? '' : ' · $basis'}'
           : '${ex?.name ?? ''} ${i + 1}세트 실제 수행${basis.isEmpty ? '' : ' · $basis'}',
       targetReps: s.targetReps,
       targetWeight: s.targetWeight * f,
@@ -1389,11 +1389,16 @@ class _ExerciseCard extends StatelessWidget {
       initialSpeed: (planning ? s.speed : s.effectiveSpeed) ??
           (ex == null || state.currentUser == null ? null : SessionGenerator.cardioSpeedFor(ex, state.currentUser!, state.progress[ex.id])),
       maxReps: isCardio ? 1440 : 999, // 횟수는 사실상 제한 없음(유산소는 분, 24시간)
+      onlyThis: planning && pe.sets.length > 1 ? (state.currentUser?.oneSetEdit ?? false) : null,
     );
     if (result == null) return;
     final weight = showWeight ? result.$2 / f : null;
     if (planning) {
-      await state.setTarget(plan, pe, index: i, reps: result.$1, weight: weight, level: result.$3, speed: result.$4);
+      final only = pe.sets.length > 1 && SetEditorSheet.lastOnlyThis;
+      if (pe.sets.length > 1 && only != (state.currentUser?.oneSetEdit ?? false)) {
+        await state.updateProfile((u) => u.oneSetEdit = only);
+      }
+      await state.setTarget(plan, pe, index: i, reps: result.$1, weight: weight, level: result.$3, speed: result.$4, onlyThis: only);
     } else {
       await state.updateSet(plan, pe, i, reps: result.$1, weight: weight, level: result.$3, speed: result.$4); // 완료 체크는 체크박스로만
     }
