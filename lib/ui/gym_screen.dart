@@ -395,6 +395,7 @@ class GymScreen extends StatelessWidget {
       useSafeArea: true,
       builder: (c) => _EquipmentPicker(
         have: gym.equipment.map((e) => e.type).toSet(),
+        brands: {for (final e in gym.equipment) if (e.brand != null) e.brand!},
         owners: {
           for (final t in {for (final e in gym.equipment) ...e.allTypes})
             t: [for (final e in gym.equipment) if (e.allTypes.contains(t)) e.displayName],
@@ -664,8 +665,11 @@ final Map<EquipmentType, List<String>> _exerciseNamesByType = () {
 
 /// 카탈로그 전체(80여 종)에서 검색·분류로 골라 여러 개를 한 번에 추가하는 선택기.
 class _EquipmentPicker extends StatefulWidget {
-  const _EquipmentPicker({required this.have, this.owners = const {}});
+  const _EquipmentPicker({required this.have, this.owners = const {}, this.brands = const {}});
   final Set<EquipmentType> have;
+
+  /// 이 헬스장 기구의 브랜드(이름표 사진 후보 순서용).
+  final Set<String> brands;
 
   /// 기구 종류 → 그 종류로 등록된(또는 그 기능을 포함한) 실제 기구 이름들.
   final Map<EquipmentType, List<String>> owners;
@@ -717,7 +721,7 @@ class _EquipmentPickerState extends State<_EquipmentPicker> {
       return;
     }
     final text = read.trim();
-    final found = matchLabel(text);
+    final found = matchLabel(text, prefer: widget.brands);
     final firstLine = text.split('\n').map((l) => l.trim()).firstWhere((l) => l.length >= 2, orElse: () => '');
     final pick = await showDialog<Object>(
       context: context,
