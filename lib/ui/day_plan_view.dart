@@ -81,7 +81,7 @@ Future<void> changeDayFocusDialog(BuildContext context, DayPlan plan) async {
   if (!context.mounted) return;
   final user = state.currentUser;
   if (user == null) return;
-  final cycle = splitCycles[user.splitDays.clamp(1, 6)]!;
+  final cycle = splitCycleOf(user);
   final custom = <MuscleGroup>{...plan.focus};
   var shift = true;
 
@@ -100,7 +100,7 @@ Future<void> changeDayFocusDialog(BuildContext context, DayPlan plan) async {
             Text('예: 오늘이 하체 날인데 가슴을 하고 싶으면 "밀기"를 고르세요.',
                 style: Theme.of(c).textTheme.bodySmall?.copyWith(color: Theme.of(c).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 10),
-            Text('내 ${user.splitDays}분할의 날', style: Theme.of(c).textTheme.labelLarge),
+            Text('내 ${splitLabelOf(user)}의 날', style: Theme.of(c).textTheme.labelLarge),
             Wrap(
               spacing: 6,
               runSpacing: 4,

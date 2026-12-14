@@ -109,8 +109,8 @@ class Planner {
   static int forcedRestAfter(int splitDays) => (splitDays + 1).clamp(3, 6);
 
   List<DayPlan> build() {
-    final split = input.profile.splitDays.clamp(1, 6);
-    final cycle = splitCycles[split]!;
+    final cycle = splitCycleOf(input.profile);
+    final split = cycle.length.clamp(1, 6);
     final deloadStreak = deloadAfter(split);
     final restStreak = forcedRestAfter(split);
     final plans = <DayPlan>[];

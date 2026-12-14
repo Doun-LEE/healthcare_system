@@ -68,6 +68,17 @@ const Map<int, List<SplitDay>> splitCycles = {
   ],
 };
 
+/// 이 사람이 도는 분할: 직접 정했으면 그 날들, 아니면 n분할 템플릿.
+List<SplitDay> splitCycleOf(UserProfile u) {
+  if (u.splitCustom && u.customSplit.isNotEmpty) {
+    return [for (final d in u.customSplit) SplitDay(d.map((g) => g.label).join('·'), d)];
+  }
+  return splitCycles[u.splitDays.clamp(1, 6)]!;
+}
+
+/// '3분할' · '직접 4분할'.
+String splitLabelOf(UserProfile u) => u.splitCustom && u.customSplit.isNotEmpty ? '직접 ${u.customSplit.length}분할' : '${u.splitDays}분할';
+
 /// 4·5분할의 '팔' 날은 이두/삼두를 함께 다루므로 세부 타깃 힌트를 준다.
 /// 세션 생성기가 arms를 뽑을 때 밀기 날엔 삼두, 당기기 날엔 이두를 우선한다.
 List<String> armsEmphasisFor(List<MuscleGroup> dayGroups) {

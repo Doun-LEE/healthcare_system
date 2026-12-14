@@ -244,8 +244,18 @@ class ProfileScreen extends StatelessWidget {
             Text('분할', style: text.labelLarge),
             const SizedBox(height: 4),
             RadioGroup<int>(
-              groupValue: u.splitDays,
-              onChanged: (v) => _edit(state, (p) => p.splitDays = v ?? p.splitDays),
+              groupValue: u.splitCustom ? 0 : u.splitDays,
+              onChanged: (v) async {
+                if (v == null) return;
+                if (v == 0) {
+                  await _editCustomSplit(context, state);
+                } else {
+                  _edit(state, (p) {
+                    p.splitDays = v;
+                    p.splitCustom = false;
+                  });
+                }
+              },
               child: Column(
                 children: [
                   for (final t in splitTemplates)
@@ -256,6 +266,16 @@ class ProfileScreen extends StatelessWidget {
                       title: Text(t.name),
                       subtitle: Text(t.description),
                     ),
+                  RadioListTile<int>(
+                    value: 0,
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('직접 설정'),
+                    subtitle: Text(u.customSplit.isEmpty
+                        ? '날마다 할 부위를 직접 골라요.'
+                        : u.customSplit.map((d) => d.map((g) => g.label).join('·')).join(' / ')),
+                    secondary: u.splitCustom ? IconButton(tooltip: '분할 고치기', icon: const Icon(Icons.edit_outlined), onPressed: () => _editCustomSplit(context, state)) : null,
+                  ),
                 ],
               ),
             ),
@@ -552,6 +572,77 @@ class ProfileScreen extends StatelessWidget {
   }
 
   void _edit(AppState state, void Function(UserProfile) f) => state.updateProfile(f);
+
+  /// 분할 직접 설정: 날마다 할 부위를 고른다(1~7일).
+  Future<void> _editCustomSplit(BuildContext context, AppState state) async {
+    final u = state.currentUser!;
+    final days = <List<MuscleGroup>>[
+      for (final d in (u.customSplit.isNotEmpty ? u.customSplit : splitCycles[u.splitDays.clamp(1, 6)]!.map((s) => s.groups))) [...d],
+    ];
+    const pickable = [MuscleGroup.chest, MuscleGroup.back, MuscleGroup.shoulder, MuscleGroup.arms, MuscleGroup.legs, MuscleGroup.abs];
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: const Text('분할 직접 설정'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(shrinkWrap: true, children: [
+              Text('날마다 할 부위를 고르세요. 이 순서대로 돌아가요.', style: Theme.of(c).textTheme.bodySmall),
+              for (var i = 0; i < days.length; i++) ...[
+                const SizedBox(height: 10),
+                Row(children: [
+                  Text('${i + 1}일차', style: Theme.of(c).textTheme.labelLarge),
+                  const Spacer(),
+                  if (days.length > 1)
+                    IconButton(
+                      tooltip: '이 날 빼기',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.remove_circle_outline),
+                      onPressed: () => set(() => days.removeAt(i)),
+                    ),
+                ]),
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  for (final g in pickable)
+                    FilterChip(
+                      label: Text(g.label),
+                      selected: days[i].contains(g),
+                      onSelected: (on) => set(() => on ? days[i].add(g) : days[i].remove(g)),
+                    ),
+                ]),
+              ],
+              if (days.length < 7)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(onPressed: () => set(() => days.add([])), icon: const Icon(Icons.add), label: const Text('날 추가')),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('취소')),
+            FilledButton(
+              onPressed: days.any((d) => d.isNotEmpty) ? () => Navigator.pop(c, true) : null,
+              child: const Text('저장'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    // 큰 근육 먼저(고른 순서가 아니라 하체·등·가슴·어깨·팔·복근 순).
+    const rank = [MuscleGroup.legs, MuscleGroup.back, MuscleGroup.chest, MuscleGroup.shoulder, MuscleGroup.arms, MuscleGroup.abs];
+    final clean = [
+      for (final d in days)
+        if (d.isNotEmpty) (d.toSet().toList()..sort((a, b) => rank.indexOf(a).compareTo(rank.indexOf(b)))),
+    ];
+    await state.updateProfile((p) {
+      p.customSplit
+        ..clear()
+        ..addAll(clean);
+      p.splitCustom = true;
+      p.splitDays = clean.length.clamp(1, 6);
+    });
+  }
 
   Future<void> _pickWarmups(BuildContext context, AppState state, String key) async {
     final u = state.currentUser!;

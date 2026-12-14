@@ -442,10 +442,13 @@ class UserProfile {
     Set<InjuryArea>? cautions,
     this.theme = 'basic',
     this.oneSetEdit = false,
+    this.splitCustom = false,
+    List<List<MuscleGroup>>? customSplit,
     Map<String, double>? recoveryAdjust,
     Map<String, DateTime>? recoveryAsked,
     Set<Gear>? gear,
   })  : gear = gear ?? {},
+        customSplit = customSplit ?? [],
         recoveryAdjust = recoveryAdjust ?? {},
         recoveryAsked = recoveryAsked ?? {},
         fixedSets = fixedSets ?? [],
@@ -623,6 +626,12 @@ class UserProfile {
   /// 처방 바꿀 때 그 세트만 바꿀지(아니면 다른 세트도 같은 만큼). 마지막 선택 기억.
   bool oneSetEdit;
 
+  /// 분할을 직접 정했는지. 켜져 있으면 [customSplit]의 날 순서대로 돈다([splitDays]는 그 날 수).
+  bool splitCustom;
+
+  /// 직접 정한 분할: 날마다 하는 부위들.
+  final List<List<MuscleGroup>> customSplit;
+
   /// 부위별 회복 시간 보정(MuscleGroup.name → 배수). '회복됐나요?' 답으로 배운다.
   final Map<String, double> recoveryAdjust;
 
@@ -687,6 +696,8 @@ class UserProfile {
         if (gear.isNotEmpty) 'gear': gear.map((g) => g.name).toList(),
         'theme': theme,
         if (oneSetEdit) 'oneSetEdit': true,
+        if (splitCustom) 'splitCustom': true,
+        if (customSplit.isNotEmpty) 'customSplit': [for (final d in customSplit) [for (final g in d) g.name]],
         if (recoveryAdjust.isNotEmpty) 'recoveryAdjust': recoveryAdjust,
         if (recoveryAsked.isNotEmpty) 'recoveryAsked': {for (final e in recoveryAsked.entries) e.key: e.value.toIso8601String()},
       };
@@ -771,6 +782,11 @@ class UserProfile {
             .toSet(),
         theme: (j['theme'] as String?) ?? 'basic',
         oneSetEdit: j['oneSetEdit'] == true,
+        splitCustom: j['splitCustom'] == true,
+        customSplit: [
+          for (final d in ((j['customSplit'] as List?) ?? const []))
+            [for (final g in (d as List)) if (MuscleGroup.values.any((m) => m.name == g)) MuscleGroup.parse(g as String)],
+        ]..removeWhere((d) => d.isEmpty),
         recoveryAdjust: {
           for (final e in ((j['recoveryAdjust'] as Map?) ?? const {}).entries) e.key as String: (e.value as num).toDouble(),
         },

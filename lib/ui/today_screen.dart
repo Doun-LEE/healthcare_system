@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../engine/splits.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import 'copy_routine.dart';
@@ -154,7 +155,7 @@ class _Empty extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               hasGym
-                  ? '${user.splitDays}분할 · 하루 ${user.sessionMinutes}분 기준으로 이번 주 루틴을 바로 만들 수 있어요.'
+                  ? '${splitLabelOf(user)} · 하루 ${user.sessionMinutes}분 기준으로 이번 주 루틴을 바로 만들 수 있어요.'
                   : '먼저 헬스장 탭에서 보유 기구를 등록하면 더 정확한 루틴이 나옵니다. (등록 없이 만들면 맨몸 운동만 나와요)',
               textAlign: TextAlign.center,
               style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
