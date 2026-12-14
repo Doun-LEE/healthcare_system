@@ -149,7 +149,14 @@ class AppState extends ChangeNotifier {
   /// 이미 한 운동이면 기록을 그 기구로 옮긴다(예: 엠토쳐로 적혔지만 실제로는 레전더리로 한 날).
   Future<void> setMachine(DayPlan plan, PlannedExercise pe, String machine) async {
     final old = pe.machine ?? equipmentFor(plan, pe.equipmentType)?.displayName;
-    if (old == machine) return;
+    if (old == machine) {
+      // 종류에 기구가 하나뿐이어도 이름을 붙여 둔다(기구별 기록·주로 쓰는 기구 계산용).
+      if (pe.machine == null) {
+        pe.machine = machine;
+        await _save();
+      }
+      return;
+    }
     pe.machine = machine;
     final prog = progress[pe.exerciseId];
     final ex = exerciseById(pe.exerciseId);
@@ -3540,6 +3547,29 @@ class AppState extends ChangeNotifier {
     await setMachine(plan, plan.exercises[i], machine);
   }
 
+  /// 화면에서 기구를 직접 고름: 그 날 기구를 바꾸고, 이 운동은 앞으로도 그 기구로(아직 시작 안 한 다른 날도 바로).
+  /// 같이 바뀐 다른 날 수를 돌려준다.
+  Future<int> pickGear(DayPlan plan, PlannedExercise pe, EquipmentType type, String machine) async {
+    final id = pe.exerciseId;
+    await setGear(plan, pe, type, machine);
+    final u = currentUser;
+    if (u == null) return 0;
+    u.machinePref[id] = machine;
+    var n = 0;
+    for (final p in myPlans) {
+      if (identical(p, plan) || p.date.isBefore(today) || p.isFinished || p.isStarted || p.isRest) continue;
+      for (final e in List.of(p.exercises)) {
+        if (e.exerciseId != id || e.warmup || e.anyCompleted || e.machine == machine) continue;
+        final opt = gearChoices(p, e).where((g) => g.$2 == machine).firstOrNull;
+        if (opt == null) continue;
+        await setGear(p, e, opt.$1, opt.$2);
+        n++;
+      }
+    }
+    await _save();
+    return n;
+  }
+
   /// 그 날 루틴 무게만 다시 맞추기. 바뀐 운동 수.
   Future<int> rebalanceWeights(DayPlan plan) async {
     final n = _rebalance(plan);
@@ -5411,7 +5441,7 @@ class AppState extends ChangeNotifier {
           : (item.equipment ?? ex.equipment.first);
       final prog = progress[ex.id];
       final ms = machinesHere[eq] ?? const <String>[];
-      final fav = prog?.favoriteMachine;
+      final fav = currentUser?.machinePref[ex.id] ?? prog?.favoriteMachine;
       final machine = ms.length < 2 ? null : (fav != null && ms.contains(fav) ? fav : ms.first);
       final mw = machine == null ? null : prog?.machineWeights[eq.weightKey(machine)];
       var weight = (mw != null && mw > 0)

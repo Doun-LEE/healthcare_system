@@ -653,7 +653,8 @@ class SessionGenerator {
     final prog = req.progress[ex.id];
     var equipment = ex.pickEquipment(req.available);
     // 주로 쓰는 기구가 다른 종류(예: 원암 랫풀다운을 엠토쳐 와이드 풀다운에서)면 그 종류로.
-    final fav = prog?.favoriteMachine;
+    // 직접 고른 기구가 1순위, 없으면 기록상 가장 많이 쓴 기구.
+    final fav = req.profile.machinePref[ex.id] ?? prog?.favoriteMachine;
     if (fav != null && !(req.machines[equipment]?.contains(fav) ?? false)) {
       for (final t in ex.equipment) {
         if (req.available.contains(t) && (req.machines[t]?.contains(fav) ?? false)) {

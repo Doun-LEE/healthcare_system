@@ -1567,7 +1567,12 @@ class _ExerciseCard extends StatelessWidget {
       return;
     }
     final g = gear[int.parse(picked.substring(5))];
-    await state.setGear(plan, pe, g.$1, g.$2);
+    final others = await state.pickGear(plan, pe, g.$1, g.$2);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('앞으로 ${exerciseById(pe.exerciseId)?.name ?? '이 운동'}은(는) ${g.$2}(으)로 짜요${others > 0 ? ' · 다른 $others일도 바꿨어요' : ''}.'),
+      ));
+    }
   }
 
   Future<void> _swap(BuildContext context, AppState state, Exercise ex) async {
