@@ -134,7 +134,7 @@ class _StatsScreenState extends State<StatsScreen> {
             if (s.weeks.length > 1)
               _Card(
                 title: '주간 세션 수',
-                subtitle: '막대는 그 주에 끝낸 운동 횟수, 숫자는 세트예요.',
+                subtitle: '막대는 그 주에 끝낸 운동 횟수, 위 숫자는 세트예요. 주가 많으면 옆으로 밀어 보세요.',
                 child: _WeekBars(weeks: s.weeks),
               ),
             if (s.cardioMinutes > 0)
@@ -488,38 +488,60 @@ class _WeekBars extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final maxS = weeks.fold<int>(0, (a, w) => max(a, w.sessions));
-    return SizedBox(
-      height: 156,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final w in weeks)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    if (w.sessions > 0) Text('${w.sets}', style: text.labelSmall),
-                    Flexible(
-                      child: Container(
-                      height: maxS == 0 ? 2 : max(4, 70.0 * w.sessions / maxS),
-                      decoration: BoxDecoration(
-                        color: w.sessions == 0 ? cs.surfaceContainerHighest : cs.primary,
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-                      ),
-                    ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text('${w.weekStart.month}/${w.weekStart.day}', style: text.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
-                    Text('${w.sessions}회', style: text.labelSmall),
-                  ],
+    // 기록이 시작되기 전의 빈 주는 뺀다(올해로 보면 1월부터 빈 막대만 수십 개 나오던 것) — 첫 운동 한 주 앞부터.
+    final first = weeks.indexWhere((w) => w.sessions > 0);
+    final shown = first <= 0 ? weeks : weeks.sublist(first - 1);
+    final maxS = shown.fold<int>(0, (a, w) => max(a, w.sessions));
+    const minCol = 40.0; // 한 주 칸의 최소 너비 — 이보다 좁아지면 글자가 세로로 꺾인다
+    final faint = text.labelSmall?.copyWith(color: cs.onSurfaceVariant);
+
+    Widget one(String s, TextStyle? st) => Text(s, style: st, maxLines: 1, softWrap: false, overflow: TextOverflow.visible);
+
+    Widget col(WeekCount w, {required bool monthMark}) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (w.sessions > 0) one('${w.sets}', faint),
+              const SizedBox(height: 2),
+              Container(
+                height: w.sessions == 0 || maxS == 0 ? 3 : max(8, 72.0 * w.sessions / maxS),
+                decoration: BoxDecoration(
+                  color: w.sessions == 0 ? cs.surfaceContainerHighest : cs.primary,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(5), bottom: Radius.circular(1)),
                 ),
               ),
-            ),
-        ],
-      ),
+              const SizedBox(height: 5),
+              one(w.sessions > 0 ? '${w.sessions}회' : '·',
+                  text.labelMedium?.copyWith(fontWeight: FontWeight.w700, color: w.sessions > 0 ? cs.onSurface : cs.outlineVariant)),
+              // 날짜는 그 달의 첫 주만 '12/1'처럼 달까지, 나머지는 날만 — 좁은 칸에서도 한 줄.
+              one(monthMark ? '${w.weekStart.month}/${w.weekStart.day}' : '${w.weekStart.day}',
+                  faint?.copyWith(fontWeight: monthMark ? FontWeight.w700 : null)),
+            ],
+          ),
+        );
+
+    bool mark(int i) => i == 0 || shown[i].weekStart.month != shown[i - 1].weekStart.month;
+
+    return SizedBox(
+      height: 150,
+      child: LayoutBuilder(builder: (context, box) {
+        if (shown.length * minCol <= box.maxWidth) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [for (var i = 0; i < shown.length; i++) Expanded(child: col(shown[i], monthMark: mark(i)))],
+          );
+        }
+        // 주가 많으면 칸 너비를 지키고 옆으로 민다 — 처음엔 가장 최근 주가 보인다.
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          reverse: true,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [for (var i = 0; i < shown.length; i++) SizedBox(width: minCol, child: col(shown[i], monthMark: mark(i)))],
+          ),
+        );
+      }),
     );
   }
 }

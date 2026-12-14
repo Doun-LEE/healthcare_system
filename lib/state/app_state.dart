@@ -223,6 +223,20 @@ class AppState extends ChangeNotifier {
     return _halfForOneSide(e, pe) ? '한쪽 ${e.basisLabel}'.trim() : e.basisLabel;
   }
 
+  /// 루틴 밖(인증 카드·통계)에서 무게를 보여 줄 때: 화면 배율과 짧은 꼬리표('한쪽'·'양손 합'·'').
+  /// 루틴 화면과 같은 기준이라, 한쪽 기준으로 적은 기구는 어디서나 한쪽 무게로 보인다.
+  (double, String) weightView(DayPlan plan, PlannedExercise pe) {
+    final type = pe.equipmentType;
+    final f = weightFactor(plan, type, pe: pe);
+    if (_singleDumbbell(type, pe)) return (f, '');
+    final e = equipmentFor(plan, type, pe: pe);
+    if (e == null) return (f, '');
+    final handDefault = GymEquipment.perSideByDefault(type); // 덤벨·케틀벨은 원래 한 손 기준
+    if (_halfForOneSide(e, pe)) return (f, '한쪽');
+    if (e.effectiveBasis == 'perSide') return (f, handDefault ? '' : '한쪽');
+    return (f, handDefault ? '양손 합' : '');
+  }
+
   static bool _halfForOneSide(GymEquipment e, PlannedExercise? pe) =>
       pe != null && pe.oneSide && e.sledMatters && e.effectiveBasis == 'total';
 
@@ -4382,7 +4396,8 @@ class AppState extends ChangeNotifier {
 
   bool get deloading => deloadOn(today);
 
-  List<Plateau> get plateaus => findPlateaus(myPlans, today, resetAt: currentUser?.plateauReset ?? const {});
+  List<Plateau> get plateaus =>
+      findPlateaus(myPlans, today, resetAt: currentUser?.plateauReset ?? const {}, view: weightView);
 
   /// 지금 디로드를 권하면 그 이유들(디로드 중·각성모드·'나중에' 일주일 안이면 null).
   DeloadAdvice? get deloadSuggestion {

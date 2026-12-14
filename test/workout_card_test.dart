@@ -60,6 +60,48 @@ void main() {
     // 9:16 한 장(스크롤 없음)
     expect(tester.getSize(find.byType(WorkoutSummaryCard)).aspectRatio, closeTo(9 / 16, 0.01));
     // 세트가 이름 아래 줄로 내려가 잘리지 않는다(같은 세트 묶기 포함)
-    expect(find.textContaining('50×12 ×3', findRichText: true), findsOneWidget);
+    expect(find.textContaining('50×12\u2009×3', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('완료 카드: 한쪽 기준으로 적는 기구는 한쪽 무게와 "한쪽"으로 보여 준다', (tester) async {
+    final plan = DayPlan(
+      id: 'p2',
+      userId: 'u1',
+      date: DateTime(2026, 12, 8),
+      kind: DayKind.workout,
+      focus: [MuscleGroup.back],
+      title: '당기기',
+      finishedAt: DateTime(2026, 12, 8, 20),
+      exercises: [
+        pe('high_row', EquipmentType.highRow, [(80, 12), (80, 12), (85, 10)]),
+        pe('lat_pulldown', EquipmentType.latPulldown, [(60, 12), (70, 10)]),
+      ],
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: Center(
+            child: WorkoutSummaryCard(
+              plan: plan,
+              userName: '이도운',
+              weightView: (e) => e.exerciseId == 'high_row' ? (0.5, '한쪽') : (1.0, ''),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    // 하이 로우: 합계 80·85kg → 한쪽 40·42.5kg, 앞에 '한쪽'
+    expect(find.textContaining('한쪽 40×12', findRichText: true), findsOneWidget);
+    expect(find.textContaining('42.5×10', findRichText: true), findsOneWidget);
+    expect(find.text('42.5kg'), findsOneWidget); // 오른쪽 큰 숫자도 한쪽 기준
+    // 합계 기준 기구는 그대로, '한쪽'은 그 운동에만
+    expect(find.textContaining('70×10', findRichText: true), findsOneWidget);
+    expect(find.textContaining('한쪽', findRichText: true), findsOneWidget);
+    // 🏆는 보이는 무게가 가장 큰 랫풀다운(70) — 한쪽 42.5 가 아니라
+    expect(find.text('🏆'), findsOneWidget);
+    // 볼륨은 실제 든 합계 그대로: 80×12×2 + 85×10 + 60×12 + 70×10 = 4190kg → 4.2t
+    expect(find.textContaining('4.2', findRichText: true), findsOneWidget);
   });
 }

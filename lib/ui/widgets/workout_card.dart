@@ -107,6 +107,7 @@ class WorkoutSummaryCard extends StatelessWidget {
     required this.plan,
     required this.userName,
     this.equipmentLabel,
+    this.weightView,
     this.style = AppThemeStyle.basic,
   });
 
@@ -116,6 +117,10 @@ class WorkoutSummaryCard extends StatelessWidget {
 
   /// 운동에 쓴 기구 이름(내 헬스장 등록 이름). 없으면 표시 안 함.
   final String Function(PlannedExercise)? equipmentLabel;
+
+  /// 운동별 화면 무게 기준 (배율, 꼬리표) — 한쪽 기준으로 적는 기구는 카드에도 한쪽 무게와 '한쪽'을 보여 준다.
+  /// 볼륨(총 무게)은 실제 든 합계 그대로.
+  final (double, String) Function(PlannedExercise)? weightView;
 
   @override
   Widget build(BuildContext context) {
@@ -137,8 +142,10 @@ class WorkoutSummaryCard extends StatelessWidget {
           final w = s.doneWeight ?? s.targetWeight;
           final r = s.doneReps ?? s.targetReps;
           volume += w * r;
-          if (w > bestW || (w == bestW && w > 0 && r > bestR)) {
-            bestW = w;
+          // 🏆는 카드에 보이는 무게(한쪽 기준이면 한쪽) 중 가장 무거운 것.
+          final shown = w * (weightView?.call(e).$1 ?? 1);
+          if (shown > bestW || (shown == bestW && shown > 0 && r > bestR)) {
+            bestW = shown;
             bestR = r;
             bestId = e.exerciseId;
           }
@@ -202,7 +209,7 @@ class WorkoutSummaryCard extends StatelessWidget {
           ),
           if (look.mascot != null) Positioned(right: 14, top: 44, child: look.mascot!),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            padding: const EdgeInsets.fromLTRB(20, 15, 20, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -235,7 +242,7 @@ class WorkoutSummaryCard extends StatelessWidget {
                           child: Text(plan.displayTitle,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: look.fg, fontSize: 22, fontWeight: FontWeight.w800, height: 1.15)),
+                              style: TextStyle(color: look.fg, fontSize: 23, fontWeight: FontWeight.w900, height: 1.15, letterSpacing: -0.4)),
                         ),
                       ]),
                       const SizedBox(height: 4),
@@ -264,20 +271,18 @@ class WorkoutSummaryCard extends StatelessWidget {
                   ),
                   if (look.mascot != null) SizedBox(width: look.mascot is MarineHero ? 66 : 54),
                 ]),
-                const SizedBox(height: 10),
-                Row(children: [
-                  _Stat(look: look, label: '운동', value: '${done.length}'),
-                  const SizedBox(width: 6),
-                  _Stat(look: look, label: '세트', value: '$sets'),
-                  const SizedBox(width: 6),
-                  _Stat(look: look, label: '볼륨', value: volume >= 1000 ? '${(volume / 1000).toStringAsFixed(1)}t' : '${volume.round()}kg'),
-                  if (cardioMin > 0) ...[const SizedBox(width: 6), _Stat(look: look, label: '유산소', value: '$cardioMin분')],
+                const SizedBox(height: 9),
+                _StatStrip(look: look, items: [
+                  ('${done.length}', '', '운동'),
+                  ('$sets', '', '세트'),
+                  volume >= 1000 ? ((volume / 1000).toStringAsFixed(1), 't', '볼륨') : ('${volume.round()}', 'kg', '볼륨'),
+                  if (cardioMin > 0) ('$cardioMin', '분', '유산소'),
                 ]),
                 if (splitOrder.length > 1) ...[
                   const SizedBox(height: 8),
                   _SplitBar(look: look, order: splitOrder, sets: groupSets),
                 ],
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Expanded(
                   child: Align(
                     alignment: Alignment.topCenter,
@@ -291,15 +296,16 @@ class WorkoutSummaryCard extends StatelessWidget {
                           items: ordered,
                           twoCol: twoCol,
                           equipment: equipmentLabel,
+                          weightView: weightView,
                           bestId: bestW > 0 ? bestId : null,
                         ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                Container(height: 1, color: look.line),
                 const SizedBox(height: 8),
+                Container(height: 1, color: look.line),
+                const SizedBox(height: 7),
                 Row(children: [
                   Expanded(child: Text(look.tagline, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: look.faint, fontSize: 11))),
                   const SizedBox(width: 8),
@@ -344,25 +350,57 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter old) => old.ratio != ratio || old.color != color;
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat({required this.look, required this.label, required this.value});
+/// 오늘의 숫자 띠: 큰 숫자(+작은 단위) 아래 이름표, 칸 사이는 가는 줄. (값, 단위, 이름표)
+class _StatStrip extends StatelessWidget {
+  const _StatStrip({required this.look, required this.items});
   final CardLook look;
-  final String label, value;
+  final List<(String, String, String)> items;
   @override
-  Widget build(BuildContext context) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
-          decoration: BoxDecoration(color: look.tile, borderRadius: BorderRadius.circular(10)),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-            Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: TextStyle(color: look.fg, fontSize: 16, fontWeight: FontWeight.w800, height: 1.1)))),
-            const SizedBox(width: 4),
-            Text(label, style: TextStyle(color: look.faint, fontSize: 10.5)),
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        decoration: BoxDecoration(color: look.tile, borderRadius: BorderRadius.circular(12)),
+        child: IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0) Container(width: 1, margin: const EdgeInsets.symmetric(vertical: 3), color: look.line),
+              Expanded(
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text.rich(
+                      TextSpan(children: [
+                        TextSpan(text: items[i].$1),
+                        if (items[i].$2.isNotEmpty)
+                          TextSpan(text: items[i].$2, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: look.muted)),
+                      ]),
+                      maxLines: 1,
+                      style: TextStyle(
+                          color: look.fg, fontSize: 19, fontWeight: FontWeight.w900, height: 1.05, letterSpacing: -0.3,
+                          fontFeatures: const [FontFeature.tabularFigures()]),
+                    ),
+                  ),
+                  Text(items[i].$3, maxLines: 1, style: TextStyle(color: look.faint, fontSize: 9.5, fontWeight: FontWeight.w600, letterSpacing: 0.4, height: 1.2)),
+                ]),
+              ),
+            ],
           ]),
         ),
       );
 }
 
-String _kgText(double w) => w % 1 == 0 ? w.toInt().toString() : w.toString();
+/// 무게 글자: 62.5 → '62.5', 60.0 → '60'. 한쪽 기준으로 반을 낸 값의 꼬리(0.1 미만)는 정리한다.
+String _kgText(double w) {
+  final r = (w * 100).round() / 100;
+  if (r % 1 == 0) return r.toInt().toString();
+  final s = r.toStringAsFixed(2);
+  return s.endsWith('0') ? s.substring(0, s.length - 1) : s;
+}
+
+/// 2열 타일에서는 이름 뒤 괄호 설명을 뗀다('하이 로우(플레이트 로디드)' → '하이 로우') — 기구 이름이 바로 아래 줄에 있다.
+String _shortName(String name) {
+  final cut = name.replaceFirst(RegExp(r'\s*\([^)]*\)\s*$'), '');
+  return cut.isEmpty ? name : cut;
+}
 
 /// 세트 칩 하나(같은 세트가 이어지면 "×2"로 묶는다).
 class _Chip {
@@ -372,7 +410,8 @@ class _Chip {
 }
 
 /// 운동 하나의 세트를 칩으로. 근력은 '무게kg×횟수', 맨몸은 '횟수회', 유산소는 '분 · 레벨' 구간별.
-List<_Chip> _chipsFor(PlannedExercise e) {
+/// [f]: 화면 무게 배율(한쪽 기준 기구면 0.5 등).
+List<_Chip> _chipsFor(PlannedExercise e, [double f = 1]) {
   final ex = exerciseById(e.exerciseId);
   final done = e.sets.where((s) => s.completed).toList();
   if (done.isEmpty) return const [];
@@ -389,7 +428,7 @@ List<_Chip> _chipsFor(PlannedExercise e) {
       () {
         final w = s.doneWeight ?? s.targetWeight;
         final r = s.doneReps ?? s.targetReps;
-        return (w > 0 ? '${_kgText(w)}kg×$r' : '$r회', w > 0 && w == maxW);
+        return (w > 0 ? '${_kgText(w * f)}kg×$r' : '$r회', w > 0 && w == maxW);
       }(),
   ];
   final out = <_Chip>[];
@@ -409,13 +448,13 @@ List<_Chip> _chipsFor(PlannedExercise e) {
 }
 
 /// 운동 오른쪽에 크게 보여줄 값: 최고 무게 / 총 횟수 / 총 시간.
-String _headline(PlannedExercise e) {
+String _headline(PlannedExercise e, [double f = 1]) {
   final ex = exerciseById(e.exerciseId);
   final done = e.sets.where((s) => s.completed).toList();
   if (done.isEmpty) return '';
   if (ex?.loadType == LoadType.cardio) return '${done.fold<int>(0, (a, s) => a + (s.doneReps ?? s.targetReps))}분';
   final maxW = done.map((s) => s.doneWeight ?? s.targetWeight).fold<double>(0, math.max);
-  if (maxW > 0) return '${_kgText(maxW)}kg';
+  if (maxW > 0) return '${_kgText(maxW * f)}kg';
   return '${done.fold<int>(0, (a, s) => a + (s.doneReps ?? s.targetReps))}회';
 }
 
@@ -458,17 +497,19 @@ class _SplitBar extends StatelessWidget {
 
 /// 운동 목록. 6개 이하는 한 줄에 하나(넓은 타일), 7개 이상은 2열 타일.
 class _ExerciseGrid extends StatelessWidget {
-  const _ExerciseGrid({required this.look, required this.items, required this.twoCol, this.equipment, this.bestId});
+  const _ExerciseGrid({required this.look, required this.items, required this.twoCol, this.equipment, this.weightView, this.bestId});
   final CardLook look;
   final List<PlannedExercise> items;
   final bool twoCol;
   final String Function(PlannedExercise)? equipment;
+  final (double, String) Function(PlannedExercise)? weightView;
   final String? bestId;
 
   Widget _tile(PlannedExercise e) => _ExerciseTile(
         look: look,
         e: e,
         equipment: equipment?.call(e),
+        view: weightView?.call(e) ?? (1.0, ''),
         best: e.exerciseId == bestId,
         wide: !twoCol,
       );
@@ -500,33 +541,48 @@ class _ExerciseGrid extends StatelessWidget {
 
 /// 운동 하나: 이름(+최고 무게) / 부위·기구 / 세트("80×12 · 120×8", 최고 세트 강조).
 class _ExerciseTile extends StatelessWidget {
-  const _ExerciseTile({required this.look, required this.e, required this.equipment, this.best = false, this.wide = false});
+  const _ExerciseTile(
+      {required this.look, required this.e, required this.equipment, this.view = (1.0, ''), this.best = false, this.wide = false});
   final CardLook look;
   final PlannedExercise e;
   final String? equipment;
+
+  /// 화면 무게 기준 (배율, 꼬리표 '한쪽' 등).
+  final (double, String) view;
   final bool best;
   final bool wide;
 
   @override
   Widget build(BuildContext context) {
-    final name = exerciseById(e.exerciseId)?.name ?? '';
+    final full = exerciseById(e.exerciseId)?.name ?? '';
+    final name = wide ? full : _shortName(full);
     final eq = (equipment ?? '').trim();
-    final chips = _chipsFor(e);
-    final nameStyle = TextStyle(color: look.fg, fontSize: 13, fontWeight: FontWeight.w700, height: 1.2);
+    final chips = _chipsFor(e, view.$1);
+    final weighted = chips.any((c) => c.label.contains('kg×'));
+    final nameStyle = TextStyle(color: look.fg, fontSize: 13, fontWeight: FontWeight.w800, height: 1.2, letterSpacing: -0.2);
     final sets = Text.rich(
       TextSpan(children: [
+        // 한쪽 기준으로 적은 무게면 앞에 작게 밝힌다('한쪽 40×12').
+        if (view.$2.isNotEmpty && weighted)
+          TextSpan(text: '${view.$2} ', style: TextStyle(color: look.faint, fontSize: 9.5, fontWeight: FontWeight.w700)),
         for (var i = 0; i < chips.length; i++) ...[
           if (i > 0) TextSpan(text: wide ? ' · ' : ' ', style: TextStyle(color: look.faint)),
-          TextSpan(
-            text: chips[i].label.replaceAll('kg×', '×'),
-            style: chips[i].top ? TextStyle(color: look.accent, fontWeight: FontWeight.w800) : null,
-          ),
+          ...() {
+            final t = chips[i].label.replaceAll('kg×', '×');
+            final cut = t.lastIndexOf(' ×'); // 뒤의 ' ×3' = 같은 세트 3번
+            final st = chips[i].top ? TextStyle(color: look.accent, fontWeight: FontWeight.w800) : null;
+            return [
+              TextSpan(text: cut < 0 ? t : t.substring(0, cut), style: st),
+              if (cut >= 0)
+                TextSpan(text: '\u2009${t.substring(cut + 1)}', style: TextStyle(color: chips[i].top ? look.accent.withValues(alpha: 0.75) : look.faint, fontSize: 10)),
+            ];
+          }(),
         ],
       ]),
       maxLines: 1,
       softWrap: false,
       textAlign: wide ? TextAlign.right : TextAlign.left,
-      style: TextStyle(color: look.muted, fontSize: 11, height: 1.25, fontFeatures: const [FontFeature.tabularFigures()]),
+      style: TextStyle(color: look.muted, fontSize: 11.5, height: 1.25, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]),
     );
     final sub = Text.rich(
       TextSpan(children: [
@@ -538,11 +594,11 @@ class _ExerciseTile extends StatelessWidget {
       style: TextStyle(color: look.faint, fontSize: 9.5, height: 1.3),
     );
     return Container(
-      padding: const EdgeInsets.fromLTRB(9, 5, 9, 5),
+      padding: const EdgeInsets.fromLTRB(10, 5, 9, 5),
       decoration: BoxDecoration(
         color: best ? look.accent.withValues(alpha: look.dark ? 0.14 : 0.18) : look.tile,
-        borderRadius: BorderRadius.circular(10),
-        border: best ? Border.all(color: look.accent.withValues(alpha: 0.6)) : null,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: best ? look.accent.withValues(alpha: 0.6) : look.line.withValues(alpha: look.dark ? 0.07 : 0.06)),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
@@ -550,7 +606,7 @@ class _ExerciseTile extends StatelessWidget {
           Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: nameStyle)),
           if (wide) ...[
             const SizedBox(width: 4),
-            Text(_headline(e), style: TextStyle(color: best ? look.accent : look.fg, fontSize: 12.5, fontWeight: FontWeight.w800)),
+            Text(_headline(e, view.$1), style: TextStyle(color: best ? look.accent : look.fg, fontSize: 12.5, fontWeight: FontWeight.w800)),
           ],
         ]),
         const SizedBox(height: 2),
@@ -588,6 +644,7 @@ Future<void> shareWorkoutImage(BuildContext context, DayPlan plan, String userNa
               userName: userName,
               style: style,
               equipmentLabel: (e) => context.read<AppState>().equipmentLabelFor(plan, e.equipmentType, pe: e),
+              weightView: (e) => context.read<AppState>().weightView(plan, e),
             ),
           ),
           const SizedBox(height: 8),

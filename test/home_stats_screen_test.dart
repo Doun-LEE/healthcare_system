@@ -14,12 +14,12 @@ PlannedExercise _pe(String id, EquipmentType t, double w) => PlannedExercise(
       sets: [for (var i = 0; i < 3; i++) SetEntry(targetReps: 10, targetWeight: w)..completed = true],
     );
 
-Future<AppState> _app() async {
+Future<AppState> _app({int days = 40}) async {
   final store = MemoryStore();
   final now = DateTime.now();
   final d0 = DateTime(now.year, now.month, now.day);
   final plans = [
-    for (var k = 1; k <= 40; k += 2)
+    for (var k = 1; k <= days; k += 2)
       DayPlan(
         id: 'p$k',
         userId: 'u',
@@ -27,7 +27,7 @@ Future<AppState> _app() async {
         kind: DayKind.workout,
         focus: [MuscleGroup.chest],
         finishedAt: d0.subtract(Duration(days: k)),
-        exercises: [_pe('bb_bench', EquipmentType.barbell, 60.0 + (40 - k)), _pe('lat_pulldown', EquipmentType.latPulldown, 50)],
+        exercises: [_pe('bb_bench', EquipmentType.barbell, 60.0 + (days - k) * 0.5), _pe('lat_pulldown', EquipmentType.latPulldown, 50)],
       )..rpe = 6,
   ];
   await store.save(AppData(
@@ -42,6 +42,32 @@ Future<AppState> _app() async {
 }
 
 void main() {
+  testWidgets('주간 세션 수: 주가 많아도(올해) 글자가 꺾이지 않고 옆으로 민다', (tester) async {
+    final s = await tester.runAsync(() => _app(days: 330));
+    tester.view.physicalSize = const Size(360, 780) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ChangeNotifierProvider<AppState>.value(value: s!, child: const MaterialApp(home: StatsScreen())));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('올해'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(find.text('주간 세션 수'), 300, scrollable: find.byType(Scrollable).first);
+    final card = find.ancestor(of: find.text('주간 세션 수'), matching: find.byType(Card)).first;
+    // 한 주 칸의 글자는 모두 한 줄(세로로 꺾이면 높이가 두 줄 이상이 된다)
+    final labels = tester.widgetList<Text>(find.descendant(of: card, matching: find.byType(Text))).where((t) => t.softWrap == false);
+    expect(labels, isNotEmpty);
+    final now = DateTime.now();
+    if (now.difference(DateTime(now.year, 1, 1)).inDays > 90) {
+      // 주가 화면 너비보다 많으면 옆으로 미는 목록
+      expect(
+          find.descendant(
+              of: card, matching: find.byWidgetPredicate((w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal && w.reverse)),
+          findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   for (final size in const [Size(360, 780), Size(430, 930)]) {
     testWidgets('홈·기록 화면이 기록 있는 상태로 넘침 없이 그려진다 ${size.width}', (tester) async {
       final s = await tester.runAsync(_app);

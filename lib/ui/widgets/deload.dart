@@ -7,7 +7,10 @@ import '../../models/models.dart';
 import '../../state/app_state.dart';
 
 String _md(DateTime d) => '${d.month}/${d.day}';
-String _kg(double v) => v % 1 == 0 ? '${v.toInt()}' : v.toStringAsFixed(1);
+String _kg(double v) {
+  final r = (v * 10).round() / 10;
+  return r % 1 == 0 ? '${r.toInt()}' : r.toStringAsFixed(1);
+}
 
 /// 루틴 위: 디로드 주면 안내, 아니고 오늘이면 디로드 추천.
 class DeloadBanner extends StatelessWidget {
@@ -129,7 +132,7 @@ class PlateauSection extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(exerciseById(p.exerciseId)?.name ?? p.exerciseId, style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
                 Text(
-                  '최고 ${_kg(p.best)}kg(추정 1RM, ${_md(p.bestAt)}) · ${p.weeksSince(state.today)}주째 · ${p.since}번 못 넘음',
+                  '최고 ${p.side.isEmpty ? '' : '${p.side} '}${_kg(p.shownBest)}kg(추정 1RM, ${_md(p.bestAt)}) · ${p.weeksSince(state.today)}주째 · ${p.since}번 못 넘음',
                   style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
               ]),

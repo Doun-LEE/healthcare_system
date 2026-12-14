@@ -43,6 +43,12 @@ void main() {
     expect(findPlateaus(up, now), isEmpty);
     // 낮춰서 다시 쌓기 한 뒤 기록만 보면 아직 판단 안 함
     expect(findPlateaus(plans, now, resetAt: {'bb_bench': ago(10)}), isEmpty);
+    // 한쪽 기준으로 적는 기구면 최고 기록도 한쪽 무게로 보여 준다(내부 값은 합계 그대로).
+    final side = findPlateaus(plans, now, view: (p, pe) => (0.5, '한쪽')).first;
+    expect(side.side, '한쪽');
+    expect(side.shownBest, closeTo(side.best / 2, 0.001));
+    expect(p.first.side, '');
+    expect(p.first.shownBest, p.first.best);
   });
 
   test('디로드 추천: 주 운동 둘이 정체', () {

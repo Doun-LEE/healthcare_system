@@ -11,8 +11,21 @@ import '../data/catalog.dart';
 import '../models/models.dart';
 
 class Plateau {
-  Plateau({required this.exerciseId, required this.best, required this.bestAt, required this.since, required this.last});
+  Plateau({
+    required this.exerciseId,
+    required this.best,
+    required this.bestAt,
+    required this.since,
+    required this.last,
+    this.factor = 1,
+    this.side = '',
+  });
   final String exerciseId;
+
+  /// 화면 기준 배율과 꼬리표('한쪽' 등) — 최고 기록을 낸 날의 기구 기준. 표시 = [best] × [factor].
+  final double factor;
+  final String side;
+  double get shownBest => best * factor;
 
   /// 최고 추정 1RM과 그 날.
   final double best;
@@ -51,9 +64,11 @@ double sessionE1rm(PlannedExercise pe) {
 
 /// [plans]: 내 루틴들(완료한 것만 본다).
 /// [resetAt]: 운동별로 '낮춰서 다시 쌓기'를 누른 날(그 뒤 기록만 본다).
-List<Plateau> findPlateaus(Iterable<DayPlan> plans, DateTime now, {Map<String, DateTime> resetAt = const {}}) {
+/// [view]: 그 날 그 운동의 화면 기준(배율, 꼬리표). 한쪽 기준으로 적는 기구는 최고 기록도 한쪽 무게로 보여 준다.
+List<Plateau> findPlateaus(Iterable<DayPlan> plans, DateTime now,
+    {Map<String, DateTime> resetAt = const {}, (double, String) Function(DayPlan, PlannedExercise)? view}) {
   final from = now.subtract(const Duration(days: 84));
-  final byEx = <String, List<(DateTime, double)>>{};
+  final byEx = <String, List<(DateTime, double, double, String)>>{};
   for (final p in plans) {
     if (!p.isFinished || p.date.isBefore(from) || p.date.isAfter(now)) continue;
     // 컨디션·술자리·디로드로 일부러 가볍게 한 날은 빼고 본다.
@@ -66,7 +81,8 @@ List<Plateau> findPlateaus(Iterable<DayPlan> plans, DateTime now, {Map<String, D
       if (r != null && !p.date.isAfter(r)) continue;
       final e = sessionE1rm(pe);
       if (e <= 0) continue;
-      (byEx[pe.exerciseId] ??= []).add((p.date, e));
+      final v = view?.call(p, pe) ?? (1.0, '');
+      (byEx[pe.exerciseId] ??= []).add((p.date, e, v.$1, v.$2));
     }
   }
   final out = <Plateau>[];
@@ -81,7 +97,14 @@ List<Plateau> findPlateaus(Iterable<DayPlan> plans, DateTime now, {Map<String, D
     final since = list.length - 1 - bi;
     final days = now.difference(list[bi].$1).inDays;
     if (since >= 3 && days >= 21) {
-      out.add(Plateau(exerciseId: id, best: list[bi].$2, bestAt: list[bi].$1, since: since, last: list.last.$2));
+      out.add(Plateau(
+          exerciseId: id,
+          best: list[bi].$2,
+          bestAt: list[bi].$1,
+          since: since,
+          last: list.last.$2,
+          factor: list[bi].$3,
+          side: list[bi].$4));
     }
   });
   out.sort((a, b) => a.bestAt.compareTo(b.bestAt));
