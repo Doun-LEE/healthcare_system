@@ -1280,6 +1280,8 @@ class _ExerciseCard extends StatelessWidget {
                           await WorkoutPhotoSheet.show(context, plan, target: pe);
                         case 'clearCardio':
                           await state.recordCardio(plan, ex, 0, CardioStats(), target: pe);
+                        case 'makeMain':
+                          await state.makeMain(plan, pe);
                         case 'ssLink':
                           await state.linkSuperset(plan, pe);
                         case 'ssUnlink':
@@ -1329,6 +1331,8 @@ class _ExerciseCard extends StatelessWidget {
                       if (pe.skipMine) const PopupMenuItem(value: 'unskip', child: Text('나도 다시 하기')),
                       if (isCardio) const PopupMenuItem(value: 'photo', child: Text('📷 기록 사진으로 채우기')),
                       if (isCardio && pe.cardio != null && !pe.cardio!.isEmpty) const PopupMenuItem(value: 'clearCardio', child: Text('세부 기록 지우기')),
+                      if (pe.warmup && editable && !plan.isFinished && !isCardio && !stretchIds.contains(pe.exerciseId))
+                        const PopupMenuItem(value: 'makeMain', child: Text('워밍업 끄기 (본 운동으로)')),
                       if (canLink)
                         PopupMenuItem(value: 'ssLink', child: Text('🔗 다음 운동과 슈퍼세트로 묶기 (${exerciseById(ssNext.exerciseId)?.name ?? ''})')),
                       if (inSs && editable && !plan.isFinished) const PopupMenuItem(value: 'ssUnlink', child: Text('슈퍼세트에서 빼기')),

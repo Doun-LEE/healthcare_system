@@ -59,4 +59,17 @@ void main() {
     expect([for (final e in s.planOn(s.today)!.exercises) e.exerciseId], ids);
     expect(DayPlan.fromJson(p.toJson()).ordered, isTrue);
   });
+
+  test('워밍업 끄기: 워밍업 운동이 본 운동으로 바뀐다(본 운동 무게로 다시 처방)', () async {
+    final s = await _state();
+    final p = s.planOn(s.today)!;
+    var w = p.exercises.where((e) => e.warmup && e.sets.any((x) => x.targetWeight > 0)).firstOrNull;
+    if (w == null) return; // 이 날 무게 있는 워밍업이 없으면 확인할 것 없음
+    final id = w.exerciseId;
+    final light = w.topSet.targetWeight;
+    await s.makeMain(p, w);
+    final m = p.exercises.firstWhere((e) => e.exerciseId == id);
+    expect(m.warmup, isFalse);
+    expect(m.topSet.targetWeight, greaterThanOrEqualTo(light));
+  });
 }

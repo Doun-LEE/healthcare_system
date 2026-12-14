@@ -147,6 +147,50 @@ class AppState extends ChangeNotifier {
 
   /// 이 운동에 쓸 기구를 바꾼다. 아직 안 했으면 그 기구에서의 무게로 처방을 바꾸고,
   /// 이미 한 운동이면 기록을 그 기구로 옮긴다(예: 엠토쳐로 적혔지만 실제로는 레전더리로 한 날).
+  /// 그 기구로 이 운동을 마지막으로 했을 때 세트별 무게(완료 세트). 같은 운동 기록이 없으면
+  /// 같은 동작의 한쪽/양쪽 버전(원암 랫풀다운 ↔ 랫풀다운 '한쪽씩'), 그다음 같은 계열에서 찾는다.
+  /// 한쪽씩 하는지 여부가 다르면(무게 기준이 달라) 쓰지 않는다.
+  List<double>? lastWeightsOn(String exerciseId, String machine) {
+    final ex = exerciseById(exerciseId);
+    if (ex == null) return null;
+    final side = {exerciseId, ?bothSidesOf(exerciseId)?.id, ?oneSideOf(exerciseId)?.id};
+    final fam = familyOf(exerciseId);
+    final done = myPlans.where((p) => p.isFinished).toList()..sort((a, b) => b.date.compareTo(a.date));
+    for (final tier in [0, 1, 2]) {
+      for (final p in done) {
+        for (final e in p.exercises) {
+          if (e.warmup || e.machine != machine || !e.anyCompleted) continue;
+          final ok = switch (tier) {
+            0 => e.exerciseId == exerciseId,
+            1 => side.contains(e.exerciseId),
+            _ => familyOf(e.exerciseId) == fam,
+          };
+          if (!ok) continue;
+          final oneSide = (exerciseById(e.exerciseId)?.unilateral ?? false) || e.oneSide;
+          if (oneSide != ex.unilateral) continue;
+          final ws = [for (final s in e.sets) if (s.completed && s.effectiveWeight > 0) s.effectiveWeight];
+          if (ws.isNotEmpty) return ws;
+        }
+      }
+    }
+    return null;
+  }
+
+  /// [pe] 처방 무게를 그 기구 지난 기록(세트별)으로 채운다. 기록이 없으면 false.
+  bool _applyMachineHistory(DayPlan plan, PlannedExercise pe, String machine) {
+    final ex = exerciseById(pe.exerciseId);
+    final hist = lastWeightsOn(pe.exerciseId, machine);
+    if (ex == null || hist == null || pe.sets.isEmpty) return false;
+    final step = stepForPlan(plan)[pe.equipmentType] ?? ex.loadType.increment;
+    for (var i = 0; i < pe.sets.length; i++) {
+      final s0 = pe.sets[i];
+      final w = ex.scaleLoad(hist[min(i, hist.length - 1)], plan.loadFactor);
+      pe.sets[i] = SetEntry(targetReps: s0.targetReps, targetWeight: max(step, LoadEstimator.roundTo(w, step)), level: s0.level, extra: s0.extra);
+    }
+    pe.fresh = null;
+    return true;
+  }
+
   Future<void> setMachine(DayPlan plan, PlannedExercise pe, String machine) async {
     final old = pe.machine ?? equipmentFor(plan, pe.equipmentType)?.displayName;
     if (old == machine) {
@@ -174,7 +218,10 @@ class AppState extends ChangeNotifier {
     } else if (ex != null) {
       final w = pe.equipmentType.perMachine ? prog?.machineWeights[machine] : null;
       final top = pe.sets.isEmpty ? 0.0 : pe.topSet.targetWeight;
-      if (w != null && w > 0 && top > 0) {
+      if ((w == null || w <= 0) && pe.equipmentType.perMachine) {
+        // 이 운동으로 이 기구 기록은 없지만, 실제로 이 기구에서 한 기록(같은 동작 한쪽씩 등)이 있으면 그 무게로.
+        _applyMachineHistory(plan, pe, machine);
+      } else if (w != null && w > 0 && top > 0) {
         final step = stepForPlan(plan)[pe.equipmentType] ?? ex.loadType.increment;
         final target = ex.scaleLoad(w, plan.loadFactor);
         for (var i = 0; i < pe.sets.length; i++) {
@@ -819,6 +866,40 @@ class AppState extends ChangeNotifier {
         i--;
       }
     }
+  }
+
+  /// 워밍업 끄기: 워밍업으로 잡힌 운동을 본 운동으로 바꾼다. 아직 안 했으면 본 운동 무게·세트로 다시 처방.
+  Future<void> makeMain(DayPlan plan, PlannedExercise pe) async {
+    final u = currentUser;
+    final ex = exerciseById(pe.exerciseId);
+    final i = plan.exercises.indexOf(pe);
+    if (u == null || ex == null || i < 0 || !pe.warmup) return;
+    final base = pe.anyCompleted ? null : _planSingle(ex, u, plan, pe.equipmentType);
+    final main = PlannedExercise(
+      exerciseId: pe.exerciseId,
+      equipmentType: pe.equipmentType,
+      restSeconds: base?.restSeconds ?? max(pe.restSeconds, 60),
+      sets: base?.sets ?? pe.sets,
+      note: '워밍업에서 본 운동으로',
+      personal: pe.personal,
+      groupOverride: pe.groupOverride,
+      oneSide: pe.oneSide,
+      machine: pe.machine ?? base?.machine,
+    )
+      ..grip = pe.grip
+      ..gearPct = base?.gearPct ?? 0
+      ..fatiguePct = pe.anyCompleted ? -1 : 0;
+    if (base != null && pe.machine != null) _applyMachineHistory(plan, main, pe.machine!);
+    plan.exercises.removeAt(i);
+    // 같은 구역 본 운동 맨 뒤에.
+    final sec = SessionGenerator.sectionOf(main);
+    var at = plan.exercises.lastIndexWhere((e) => !e.warmup && SessionGenerator.sectionOf(e) == sec) + 1;
+    if (at <= 0) at = plan.exercises.lastIndexWhere((e) => e.warmup) + 1;
+    plan.exercises.insert(at, main);
+    _markCustom(plan);
+    plan.estimatedMinutes = SessionGenerator.estimateMinutes(plan.exercises);
+    await _save();
+    await resyncPartnerDay(plan);
   }
 
   void _learnWarmups() {

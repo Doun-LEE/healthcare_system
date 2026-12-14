@@ -38,4 +38,25 @@ void main() {
     expect(added!.machine, '뉴텍 엠토쳐 와이드 풀다운 리어');
     expect(UserProfile.fromJson(s.currentUser!.toJson()).machinePref, s.currentUser!.machinePref);
   });
+
+  test('기구를 바꾸면 그 기구에서 실제로 한 무게로(같은 동작을 한쪽씩 한 기록도)', () async {
+    final gym = Gym(id: 'g', name: 'A', equipment: [
+      GymEquipment(id: 'c', type: EquipmentType.cableMachine, customName: '케이블'),
+      GymEquipment(id: 'w', type: EquipmentType.latPulldownPlateLoaded, customName: '엠토쳐 와이드'),
+    ]);
+    final d0 = DateTime(2026, 12, 1);
+    final store = MemoryStore();
+    await store.save(AppData(currentUserId: 'u', profiles: [UserProfile(id: 'u', name: 'a', onboarded: true)], gyms: [gym], plans: [
+      DayPlan(id: 'h', userId: 'u', date: d0, kind: DayKind.workout, focus: const [MuscleGroup.back], finishedAt: d0, exercises: [
+        PlannedExercise(exerciseId: 'lat_pulldown', equipmentType: EquipmentType.latPulldownPlateLoaded, restSeconds: 90, machine: '엠토쳐 와이드', oneSide: true, sets: [
+          SetEntry(targetReps: 10, targetWeight: 30, doneWeight: 30, completed: true),
+          SetEntry(targetReps: 10, targetWeight: 30, doneWeight: 45, completed: true),
+        ]),
+      ]),
+    ]));
+    final s = AppState(store);
+    await s.load();
+    expect(s.lastWeightsOn('single_arm_pulldown', '엠토쳐 와이드'), [30, 45]);
+    expect(s.lastWeightsOn('single_arm_pulldown', '케이블'), isNull);
+  });
 }
