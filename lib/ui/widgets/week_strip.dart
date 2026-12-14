@@ -28,10 +28,18 @@ class WeekStrip extends StatelessWidget {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           const SizedBox(width: 4),
-          Text('이번 주 ${week.sessions}/$planned회', style: text.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
-          if (state.currentStreakWeeks > 1)
-            Text(' · 연속 ${state.currentStreakWeeks}주', style: text.labelLarge?.copyWith(color: cs.primary)),
-          const Spacer(),
+          // 좁은 폰·큰 글자에선 줄여서 한 줄에(달력 버튼을 밀어내지 않게).
+          Expanded(
+            child: Text.rich(
+              TextSpan(children: [
+                TextSpan(text: '이번 주 ${week.sessions}/$planned회', style: TextStyle(color: cs.onSurfaceVariant)),
+                if (state.currentStreakWeeks > 1) TextSpan(text: ' · 연속 ${state.currentStreakWeeks}주', style: TextStyle(color: cs.primary)),
+              ]),
+              style: text.labelLarge,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
           TextButton.icon(
             style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
             onPressed: () => openCalendar(context),

@@ -141,13 +141,16 @@ class RankPlate extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       RankBadge(rank: rank, size: 40),
       const SizedBox(width: 8),
-      Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(rank.label, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w900, color: rank.tier.dark)),
-        Text(
-          '${rank.points.round()}점 · 힘 ${rank.strength.round()} · 꾸준함 ${rank.activity.round()}${next == null ? '' : ' · 다음까지 ${next.ceil()}점'}',
-          style: text.bodySmall?.copyWith(color: fg.withValues(alpha: 0.8)),
-        ),
-      ]),
+      // 좁은 폰·큰 글자에선 점수 줄이 다음 줄로 넘어가게(옆으로 넘치지 않게).
+      Flexible(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(rank.label, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w900, color: rank.tier.dark)),
+          Text(
+            '${rank.points.round()}점 · 힘 ${rank.strength.round()} · 꾸준함 ${rank.activity.round()}${next == null ? '' : ' · 다음까지 ${next.ceil()}점'}',
+            style: text.bodySmall?.copyWith(color: fg.withValues(alpha: 0.8)),
+          ),
+        ]),
+      ),
     ]);
   }
 }

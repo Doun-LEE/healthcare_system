@@ -141,8 +141,9 @@ class _Empty extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final hasGym = state.activeGym != null && state.activeGym!.equipment.isNotEmpty;
+    // 작은 화면·큰 글자에서도 잘리지 않게 스크롤.
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
         child: Column(
           mainAxisSize: MainAxisSize.min,

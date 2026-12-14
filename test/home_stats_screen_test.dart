@@ -1,8 +1,11 @@
 import 'package:fit_routine/core/store.dart';
 import 'package:fit_routine/models/models.dart';
 import 'package:fit_routine/state/app_state.dart';
+import 'package:fit_routine/ui/gym_screen.dart';
 import 'package:fit_routine/ui/home_screen.dart';
+import 'package:fit_routine/ui/profile_screen.dart';
 import 'package:fit_routine/ui/stats_screen.dart';
+import 'package:fit_routine/ui/today_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -66,6 +69,33 @@ void main() {
           findsOneWidget);
     }
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('내 정보 버튼: 동그라미 아래 글자가 늘 보이고(좁은 폰·큰 글자에도 넘침 없이) 누르면 내 정보 화면', (tester) async {
+    final s = await tester.runAsync(_app);
+    tester.view.physicalSize = const Size(320, 640) * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    for (final w in <Widget>[HomeScreen(onGoToTab: (_) {}), const TodayScreen(), const GymScreen(), const StatsScreen()]) {
+      await tester.pumpWidget(ChangeNotifierProvider<AppState>.value(
+          value: s!,
+          child: MaterialApp(
+              builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(1.4)), child: child!),
+              home: w)));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.takeException(), isNull, reason: '${w.runtimeType}');
+      final label = find.descendant(of: find.byType(AppBar), matching: find.text('내 정보'));
+      expect(label, findsOneWidget, reason: '${w.runtimeType}');
+      // 앱바 안에 다 들어가고(잘리지 않음) 한 줄
+      final bar = tester.getRect(find.byType(AppBar));
+      final r = tester.getRect(label);
+      expect(r.bottom <= bar.bottom && r.right <= bar.right, isTrue, reason: '${w.runtimeType} $r in $bar');
+      expect(r.height < 20, isTrue);
+    }
+    await tester.tap(find.descendant(of: find.byType(AppBar), matching: find.text('내 정보')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(ProfileScreen), findsOneWidget);
   });
 
   for (final size in const [Size(360, 780), Size(430, 930)]) {

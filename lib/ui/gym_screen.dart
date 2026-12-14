@@ -35,6 +35,8 @@ class GymScreen extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
 
+    // 좁은 폰·큰 글자: 앱바 버튼을 아이콘만으로(넘침 방지).
+    final narrow = MediaQuery.sizeOf(context).width / MediaQuery.textScalerOf(context).scale(1) < 330;
     return Scaffold(
       appBar: AppBar(
         title: gym == null
@@ -50,11 +52,14 @@ class GymScreen extends StatelessWidget {
                 ),
               ),
         actions: [
-          TextButton.icon(
-            onPressed: () => OfficialGymsScreen.open(context),
-            icon: const Icon(Icons.verified_outlined, size: 18),
-            label: const Text('공식 찾기'),
-          ),
+          if (narrow)
+            IconButton(tooltip: '공식 찾기', onPressed: () => OfficialGymsScreen.open(context), icon: const Icon(Icons.verified_outlined))
+          else
+            TextButton.icon(
+              onPressed: () => OfficialGymsScreen.open(context),
+              icon: const Icon(Icons.verified_outlined, size: 18),
+              label: const Text('공식 찾기'),
+            ),
           if (gym != null && gym.equipment.isNotEmpty)
             ValueListenableBuilder<bool>(
               valueListenable: _equipEditing,
@@ -63,7 +68,9 @@ class GymScreen extends StatelessWidget {
                       padding: const EdgeInsets.only(right: 4),
                       child: FilledButton.tonal(onPressed: () => _equipEditing.value = false, child: const Text('완료')),
                     )
-                  : TextButton.icon(
+                  : narrow
+                      ? IconButton(tooltip: '기구 수정', onPressed: () => _equipEditing.value = true, icon: const Icon(Icons.edit_outlined))
+                      : TextButton.icon(
                       onPressed: () => _equipEditing.value = true,
                       icon: const Icon(Icons.edit_outlined, size: 18),
                       label: const Text('기구 수정'),
