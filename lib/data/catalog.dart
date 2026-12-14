@@ -1107,6 +1107,13 @@ const List<Exercise> builtinExercises = [
     compound: true, repRange: [6, 10], priority: 3,
   ),
   Exercise(
+    id: 'behind_neck', name: '비하인드 넥 프레스', group: MuscleGroup.shoulder,
+    emphasis: ['측면 어깨', '후면 어깨', '삼두'], equipment: [EquipmentType.smithMachine, EquipmentType.barbell, EquipmentType.squatRack],
+    loadType: LoadType.barbell, refLift: RefLift.ohp, ratio: 0.8,
+    compound: true, repRange: [8, 12], priority: 1,
+    description: '바를 머리 뒤(귀 높이까지만)로 내렸다 밀어 올리는 밀리터리 프레스. 측면·후면 어깨에 더 걸린다. 어깨가 불편하면 가동 범위를 줄이거나 빼기.',
+  ),
+  Exercise(
     id: 'smith_ohp', name: '스미스머신 숄더프레스', group: MuscleGroup.shoulder,
     emphasis: ['전면 어깨', '측면 어깨', '삼두'], equipment: [EquipmentType.smithMachine],
     loadType: LoadType.barbell, refLift: RefLift.ohp, ratio: 0.9,
@@ -2523,7 +2530,7 @@ const _families = <String, List<String>>{
   'squat': ['bb_squat', 'front_squat', 'hack_squat', 'ssb_squat', 'pendulum_squat', 'v_squat', 'belt_squat', 'reverse_hack', 'landmine_squat', 'goblet_squat', 'smith_squat'],
   'leg_press': ['leg_press', 'h_leg_press', 'single_leg_press'],
   'seated_row': ['seated_row', 'seated_row_m'],
-  'overhead_press': ['ohp', 'smith_ohp', 'db_shoulder_press', 'shoulder_press_m', 'shoulder_press_pl', 'viking_press', 'fixed_bb_press', 'arnold_press', 'kb_press', 'landmine_press'],
+  'overhead_press': ['ohp', 'behind_neck', 'smith_ohp', 'db_shoulder_press', 'shoulder_press_m', 'shoulder_press_pl', 'viking_press', 'fixed_bb_press', 'arnold_press', 'kb_press', 'landmine_press'],
 };
 
 final Map<String, String> _familyOf = {
@@ -2614,6 +2621,7 @@ const Map<String, List<String>> exerciseAliases = {
   'single_leg_rdl': ['원레그 데드', '원 레그 데드', '외발 데드', '싱글 레그 데드', '싱글레그 RDL', 'single leg deadlift', 'SLRDL'],
   'smith_ohp': ['밀리터리 프레스', '밀프', '스미스 숄더프레스', '스미스 오버헤드', 'smith shoulder press', 'military press'],
   'ohp': ['밀리터리 프레스', 'OHP', 'military press'],
+  'behind_neck': ['비하인드 밀리터리 프레스', '비하인드 넥', 'behind the neck press', 'BTN'],
   'reverse_pec_deck': ['리버스 플라이', '리어 델트', '후면 어깨'],
   'rear_delt_fly': ['리버스 플라이', '후면 어깨'],
 };

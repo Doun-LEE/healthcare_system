@@ -279,6 +279,13 @@ class ProfileScreen extends StatelessWidget {
                 ],
               ),
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('어깨 나눠 하기'),
+              subtitle: const Text('가슴 날엔 전면·측면 어깨(프레스·레이즈), 등 날엔 후면 어깨(리어 델트·비하인드 넥 프레스)'),
+              value: u.shoulderSplit,
+              onChanged: (v) => _edit(state, (p) => p.shoulderSplit = v),
+            ),
             const SizedBox(height: 8),
             Text('기본 세트 수', style: text.labelLarge),
             Text('시간이 남으면 세트를 이보다 늘리지 않고 운동을 더 넣어요.', style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),

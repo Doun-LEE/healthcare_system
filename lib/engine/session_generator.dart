@@ -516,6 +516,7 @@ class SessionGenerator {
     final lastFamilies = {for (final id in req.lastDayIds) familyOf(id)};
     final now = req.now ?? DateTime.now();
     final armsHint = g == MuscleGroup.arms ? armsEmphasisFor(dayGroups) : const <String>[];
+    final shoulderHint = g == MuscleGroup.shoulder ? shoulderEmphasisFor(dayGroups, req.profile) : const <String>[];
     final compoundCount = picked.where((p) {
       final e = exerciseById(p.exerciseId);
       return e != null && e.group == g && e.compound;
@@ -575,6 +576,13 @@ class SessionGenerator {
       if (armsHint.isNotEmpty) {
         final match = ex.emphasis.any((e) => armsHint.any(e.contains));
         score += match ? 2.0 : -2.0;
+      }
+      // 어깨 나눠 하기: 가슴 날엔 전면·측면(프레스·레이즈, 후면 운동 빼기), 등 날엔 후면(리어 델트·비하인드 넥).
+      if (shoulderHint.isNotEmpty) {
+        final rearOnPush = shoulderHint.first == '전면' && ex.emphasis.isNotEmpty && ex.emphasis.first.contains('후면');
+        final match = !rearOnPush && ex.emphasis.any((e) => shoulderHint.any(e.contains));
+        score += match ? 4.0 : -4.0;
+        if (shoulderHint.first == '후면' && ex.id == 'behind_neck') score += 2.0;
       }
 
       // 같은 기구 연속 사용은 동선/점유 측면에서 약한 페널티.

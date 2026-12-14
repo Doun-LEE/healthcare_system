@@ -445,6 +445,7 @@ class UserProfile {
     this.splitCustom = false,
     this.mainSets,
     this.warmupSets = 2,
+    this.shoulderSplit = false,
     List<List<MuscleGroup>>? customSplit,
     Map<String, double>? recoveryAdjust,
     Map<String, DateTime>? recoveryAsked,
@@ -637,6 +638,9 @@ class UserProfile {
   /// 워밍업 운동 기본 세트 수.
   int warmupSets;
 
+  /// 어깨 나눠 하기: 가슴 날엔 전면 어깨, 등 날엔 후면 어깨(등 날에 어깨를 붙인다).
+  bool shoulderSplit;
+
   /// 직접 정한 분할: 날마다 하는 부위들.
   final List<List<MuscleGroup>> customSplit;
 
@@ -707,6 +711,7 @@ class UserProfile {
         if (splitCustom) 'splitCustom': true,
         if (mainSets != null) 'mainSets': mainSets,
         if (warmupSets != 2) 'warmupSets': warmupSets,
+        if (shoulderSplit) 'shoulderSplit': true,
         if (customSplit.isNotEmpty) 'customSplit': [for (final d in customSplit) [for (final g in d) g.name]],
         if (recoveryAdjust.isNotEmpty) 'recoveryAdjust': recoveryAdjust,
         if (recoveryAsked.isNotEmpty) 'recoveryAsked': {for (final e in recoveryAsked.entries) e.key: e.value.toIso8601String()},
@@ -795,6 +800,7 @@ class UserProfile {
         splitCustom: j['splitCustom'] == true,
         mainSets: (j['mainSets'] as num?)?.toInt(),
         warmupSets: (j['warmupSets'] as num?)?.toInt() ?? 2,
+        shoulderSplit: j['shoulderSplit'] == true,
         customSplit: [
           for (final d in ((j['customSplit'] as List?) ?? const []))
             [for (final g in (d as List)) if (MuscleGroup.values.any((m) => m.name == g)) MuscleGroup.parse(g as String)],

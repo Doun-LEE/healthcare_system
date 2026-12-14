@@ -70,10 +70,30 @@ const Map<int, List<SplitDay>> splitCycles = {
 
 /// 이 사람이 도는 분할: 직접 정했으면 그 날들, 아니면 n분할 템플릿.
 List<SplitDay> splitCycleOf(UserProfile u) {
-  if (u.splitCustom && u.customSplit.isNotEmpty) {
-    return [for (final d in u.customSplit) SplitDay(d.map((g) => g.label).join('·'), d)];
-  }
-  return splitCycles[u.splitDays.clamp(1, 6)]!;
+  final base = u.splitCustom && u.customSplit.isNotEmpty
+      ? [for (final d in u.customSplit) SplitDay(d.map((g) => g.label).join('·'), d)]
+      : splitCycles[u.splitDays.clamp(1, 6)]!;
+  if (!u.shoulderSplit) return base;
+  // 어깨 나눠 하기: 등 날(가슴 없음)에 어깨가 없으면 등 바로 뒤에 붙인다(후면 어깨).
+  return [
+    for (final d in base)
+      if (d.groups.contains(MuscleGroup.back) && !d.groups.contains(MuscleGroup.chest) && !d.groups.contains(MuscleGroup.shoulder))
+        // 제목은 그대로(사이클 위치를 제목으로 찾으므로).
+        SplitDay(d.title, [
+          for (final g in d.groups) ...[g, if (g == MuscleGroup.back) MuscleGroup.shoulder],
+        ])
+      else
+        d,
+  ];
+}
+
+/// 어깨 나눠 하기를 켠 사람의 그 날 어깨 타깃: 가슴 날 전면·측면(프레스·레이즈), 등 날 후면. 둘 다 있거나 없으면 없음.
+List<String> shoulderEmphasisFor(List<MuscleGroup> dayGroups, UserProfile u) {
+  if (!u.shoulderSplit) return const [];
+  final chest = dayGroups.contains(MuscleGroup.chest), back = dayGroups.contains(MuscleGroup.back);
+  if (chest && !back) return const ['전면', '측면'];
+  if (back && !chest) return const ['후면'];
+  return const [];
 }
 
 /// '3분할' · '직접 4분할'.
