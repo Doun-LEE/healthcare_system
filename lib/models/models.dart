@@ -1770,6 +1770,23 @@ class ExerciseProgress {
   /// 마지막으로 이 운동을 한 기구 이름.
   String? lastMachine;
 
+  /// 기구 이름 → 이 운동을 그 기구로 한 횟수. 다음 처방은 주로 쓰는 기구로.
+  Map<String, int> machineUses = {};
+
+  /// 주로 쓰는 기구(가장 많이, 같으면 마지막에 쓴 것).
+  String? get favoriteMachine {
+    if (machineUses.isEmpty) return lastMachine;
+    var best = lastMachine;
+    var n = best == null ? 0 : (machineUses[best] ?? 0);
+    for (final e in machineUses.entries) {
+      if (e.value > n) {
+        best = e.key;
+        n = e.value;
+      }
+    }
+    return best;
+  }
+
   /// 마지막으로 쓴 손잡이(프로그 그립 등). 다음 처방에도 그 손잡이로.
   String? lastGrip;
 
@@ -1821,6 +1838,7 @@ class ExerciseProgress {
         if (lastSets.isNotEmpty) 'lastSets': [for (final s in lastSets) s.toJson()],
         if (machineWeights.isNotEmpty) 'machineWeights': machineWeights,
         if (lastMachine != null) 'lastMachine': lastMachine,
+        if (machineUses.isNotEmpty) 'machineUses': machineUses,
         if (lastGrip != null) 'lastGrip': lastGrip,
         if (lastOneSide) 'oneSide': true,
       };
@@ -1843,7 +1861,8 @@ class ExerciseProgress {
         lastMachine: j['lastMachine'] as String?,
       )
         ..lastGrip = j['lastGrip'] as String?
-        ..lastOneSide = (j['oneSide'] as bool?) ?? false;
+        ..lastOneSide = (j['oneSide'] as bool?) ?? false
+        ..machineUses = {for (final e in ((j['machineUses'] as Map?) ?? const {}).entries) e.key as String: (e.value as num).toInt()};
 }
 
 /// 한 세트의 실제 수행(무게·횟수)과 그때 목표 횟수.

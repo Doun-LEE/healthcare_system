@@ -613,6 +613,7 @@ class AppState extends ChangeNotifier {
   Future<void> load() async {
     _data = await _store.load();
     _registerCustomMoves();
+    _backfillMachineUses();
     _cleanSupersets();
     // 중복 정리를 먼저 해야, 정리된 걸 '내가 고친 것'으로 잡아 친구에게 수정 알림이 가지 않는다.
     _dedupeEquipment();
@@ -3124,6 +3125,24 @@ class AppState extends ChangeNotifier {
     await resyncPartnerDay(plan);
   }
 
+  /// 예전 기록에서 운동별로 어느 기구로 몇 번 했는지 채운다(처음 한 번, 기록이 아직 없을 때만).
+  void _backfillMachineUses() {
+    for (final entry in _data.progress.entries) {
+      final progs = entry.value;
+      if (progs.values.any((p) => p.machineUses.isNotEmpty)) continue;
+      for (final p in _data.plans) {
+        if (p.userId != entry.key || !p.isFinished) continue;
+        for (final pe in p.exercises) {
+          final m = pe.machine;
+          if (m == null || pe.warmup || !pe.anyCompleted) continue;
+          final pr = progs[pe.exerciseId];
+          if (pr == null) continue;
+          pr.machineUses[m] = (pr.machineUses[m] ?? 0) + 1;
+        }
+      }
+    }
+  }
+
   /// 순서를 바꾸거나 빼서 혼자 남은 슈퍼세트 표시는 지운다.
   void _cleanSupersets() {
     for (final p in _data.plans) {
@@ -5362,7 +5381,8 @@ class AppState extends ChangeNotifier {
           : (item.equipment ?? ex.equipment.first);
       final prog = progress[ex.id];
       final ms = machinesHere[eq] ?? const <String>[];
-      final machine = ms.length < 2 ? null : (prog?.lastMachine != null && ms.contains(prog!.lastMachine) ? prog.lastMachine : ms.first);
+      final fav = prog?.favoriteMachine;
+      final machine = ms.length < 2 ? null : (fav != null && ms.contains(fav) ? fav : ms.first);
       final mw = machine == null ? null : prog?.machineWeights[eq.weightKey(machine)];
       var weight = (mw != null && mw > 0)
           ? mw

@@ -639,7 +639,17 @@ class SessionGenerator {
   PlannedExercise _plan(Exercise ex) {
     final level = req.profile.level;
     final prog = req.progress[ex.id];
-    final equipment = ex.pickEquipment(req.available);
+    var equipment = ex.pickEquipment(req.available);
+    // 주로 쓰는 기구가 다른 종류(예: 원암 랫풀다운을 엠토쳐 와이드 풀다운에서)면 그 종류로.
+    final fav = prog?.favoriteMachine;
+    if (fav != null && !(req.machines[equipment]?.contains(fav) ?? false)) {
+      for (final t in ex.equipment) {
+        if (req.available.contains(t) && (req.machines[t]?.contains(fav) ?? false)) {
+          equipment = t;
+          break;
+        }
+      }
+    }
     final rule = restRules[ex.group]!;
 
     var reps = prog?.targetReps ?? LoadEstimator.targetReps(ex, level, req.profile.goal);
@@ -663,7 +673,9 @@ class SessionGenerator {
         ? null
         : ex.machineName != null && ms.contains(ex.machineName)
             ? ex.machineName
-            : (prog?.lastMachine != null && ms.contains(prog!.lastMachine) ? prog.lastMachine : ms.first);
+            : fav != null && ms.contains(fav)
+                ? fav
+                : (prog?.lastMachine != null && ms.contains(prog!.lastMachine) ? prog.lastMachine : ms.first);
     final machineWeight = machine == null ? null : prog?.machineWeights[equipment.weightKey(machine)];
     // 이 기구 기록은 없고 다른 기구에서 쌓은 무게만 있으면 '처음 쓰는 기구'로 알려 준다.
     final otherMachine = (machineWeight == null || machineWeight <= 0) &&

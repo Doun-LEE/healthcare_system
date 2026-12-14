@@ -172,6 +172,7 @@ class Progression {
       if (m != null) {
         current.machineWeights[planned.equipmentType.weightKey(m)!] = w;
         current.lastMachine = m;
+        current.machineUses[m] = (current.machineUses[m] ?? 0) + 1;
       }
       return ProgressionResult(current, msg);
     }
@@ -253,6 +254,7 @@ class Progression {
     if (m != null) {
       current.machineWeights[planned.equipmentType.weightKey(m)!] = current.workingWeight;
       current.lastMachine = m;
+      current.machineUses[m] = (current.machineUses[m] ?? 0) + 1;
     }
     return ProgressionResult(current, msg);
   }
