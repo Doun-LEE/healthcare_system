@@ -102,10 +102,10 @@ String splitLabelOf(UserProfile u) => u.splitCustom && u.customSplit.isNotEmpty 
 /// 4·5분할의 '팔' 날은 이두/삼두를 함께 다루므로 세부 타깃 힌트를 준다.
 /// 세션 생성기가 arms를 뽑을 때 밀기 날엔 삼두, 당기기 날엔 이두를 우선한다.
 List<String> armsEmphasisFor(List<MuscleGroup> dayGroups) {
-  if (dayGroups.contains(MuscleGroup.chest) ||
-      dayGroups.contains(MuscleGroup.shoulder)) {
-    return ['삼두'];
-  }
-  if (dayGroups.contains(MuscleGroup.back)) return ['이두', '상완근'];
+  final chest = dayGroups.contains(MuscleGroup.chest), back = dayGroups.contains(MuscleGroup.back);
+  if (chest && !back) return ['삼두'];
+  // 등 날은 어깨를 붙여도(어깨 나눠 하기) 이두.
+  if (back && !chest) return ['이두', '상완근'];
+  if (dayGroups.contains(MuscleGroup.shoulder)) return ['삼두'];
   return [];
 }

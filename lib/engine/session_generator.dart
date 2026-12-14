@@ -182,7 +182,8 @@ class SessionGenerator {
     // 등·가슴·하체·어깨가 메인인 날은 팔·복근을 보조로: 메인 부위에 운동을 더 주고, 남는 시간도 메인부터 채운다.
     const small = {MuscleGroup.arms, MuscleGroup.abs};
     final hasMain = strengthGroups.any((g) => !small.contains(g)) && strengthGroups.any(small.contains);
-    int quota(MuscleGroup g) => !hasMain ? perGroup : small.contains(g) ? max(1, perGroup - 1) : perGroup + 1;
+    // 복근은 보조라 1개만(메인 부위에 운동을 더 준다).
+    int quota(MuscleGroup g) => !hasMain ? perGroup : g == MuscleGroup.abs ? 1 : small.contains(g) ? max(1, perGroup - 1) : perGroup + 1;
     final order = hasMain
         ? [...strengthGroups.where((g) => !small.contains(g)), ...strengthGroups.where(small.contains)]
         : strengthGroups;
@@ -546,13 +547,24 @@ class SessionGenerator {
       var score = ex.priority * 2.0;
       // 주의 부위에 부담 가는 운동은 넣을 수는 있지만 덜 부담되는 운동을 먼저.
       if (cautionHits(ex, req.cautions).isNotEmpty) score -= 2.5;
-      // 부위마다 첫 운동은 복합운동, 이후엔 고립을 섞는다. 같은 부위 복합운동은 최대 2개.
-      if (ex.compound && compoundCount >= 2) continue;
+      // 부위마다 첫 운동은 복합운동, 이후엔 고립을 섞는다. 같은 부위 복합운동은 최대 2개
+      // (등·가슴·하체를 90분 넘게 하는 날은 3개: 머신만 하지 않고 바벨 메인을 넣을 자리).
+      final big = g == MuscleGroup.back || g == MuscleGroup.chest || g == MuscleGroup.legs;
+      if (ex.compound && compoundCount >= (big && req.minutesBudget >= 90 ? 3 : 2)) continue;
       // 두 번째 복합운동은 첫 번째와 주 타깃이 달라야 한다(덤벨 벤치 + 바벨 벤치 같은 중복 방지).
       if (ex.compound && hasPrimaryCompound && ex.emphasis.isNotEmpty && usedEmphasis.contains(ex.emphasis.first)) {
         continue;
       }
       score += ex.compound ? (hasPrimaryCompound ? -1.0 : 3.0) : (hasPrimaryCompound ? 1.0 : -1.0);
+      // 메인 리프트: 등·가슴·하체 날에 아직 바벨 복합운동이 없으면 바벨(데드리프트·바벨 로우·벤치·스쿼트)을 먼저.
+      // (다이어트 목표는 아래에서 바벨을 따로 줄인다.)
+      if (big && ex.compound && ex.loadType == LoadType.barbell && ex.priority >= 2 && req.profile.goal != TrainingGoal.fatLoss) {
+        final hasBarbell = picked.any((p) {
+          final e = exerciseById(p.exerciseId);
+          return e != null && e.group == g && e.compound && e.loadType == LoadType.barbell;
+        });
+        if (!hasBarbell) score += 3.0;
+      }
 
       // 요구사항 8: 오래 안 한 운동 우선.
       final prog = req.progress[ex.id];
@@ -575,7 +587,7 @@ class SessionGenerator {
       // 팔: 밀기 날엔 삼두, 당기기 날엔 이두를 우선.
       if (armsHint.isNotEmpty) {
         final match = ex.emphasis.any((e) => armsHint.any(e.contains));
-        score += match ? 2.0 : -2.0;
+        score += match ? 3.0 : -4.0;
       }
       // 어깨 나눠 하기: 가슴 날엔 전면·측면(프레스·레이즈, 후면 운동 빼기), 등 날엔 후면(리어 델트·비하인드 넥).
       if (shoulderHint.isNotEmpty) {
