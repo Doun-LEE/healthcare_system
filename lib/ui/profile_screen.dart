@@ -280,6 +280,29 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
+            Text('기본 세트 수', style: text.labelLarge),
+            Text('시간이 남으면 세트를 이보다 늘리지 않고 운동을 더 넣어요.', style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+            const SizedBox(height: 4),
+            Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              const Text('본 운동'),
+              for (final n in const <int?>[null, 2, 3, 4, 5])
+                ChoiceChip(
+                  label: Text(n == null ? '자동(3~4)' : '$n세트'),
+                  selected: u.mainSets == n,
+                  onSelected: (_) => _edit(state, (p) => p.mainSets = n),
+                ),
+            ]),
+            const SizedBox(height: 4),
+            Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              const Text('워밍업'),
+              for (final n in const [1, 2, 3])
+                ChoiceChip(
+                  label: Text('$n세트'),
+                  selected: u.warmupSets == n,
+                  onSelected: (_) => _edit(state, (p) => p.warmupSets = n),
+                ),
+            ]),
+            const SizedBox(height: 8),
             Text('하루 운동 시간: ${u.sessionMinutes}분${u.volumeBias != 1.0 ? ' · 볼륨 보정 ${(u.volumeBias * 100).round()}%' : ''}', style: text.labelLarge),
             if (u.volumeBias != 1.0)
               Row(children: [

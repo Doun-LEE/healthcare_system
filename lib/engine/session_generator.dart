@@ -177,7 +177,8 @@ class SessionGenerator {
     var usedSec = picked.fold<int>(0, (a, p) => a + _costSec(p, exerciseById(p.exerciseId)!));
     EquipmentType? lastEquipment;
 
-    final maxExercises = max(_maxExercises(strengthGroups.length), picked.length);
+    // 시간이 길면 세트를 늘리기보다 운동을 더 넣는다(15분에 하나꼴, 최대 9개).
+    final maxExercises = max(min(9, max(_maxExercises(strengthGroups.length), req.minutesBudget ~/ 15)), picked.length);
     // 등·가슴·하체·어깨가 메인인 날은 팔·복근을 보조로: 메인 부위에 운동을 더 주고, 남는 시간도 메인부터 채운다.
     const small = {MuscleGroup.arms, MuscleGroup.abs};
     final hasMain = strengthGroups.any((g) => !small.contains(g)) && strengthGroups.any(small.contains);
@@ -189,18 +190,21 @@ class SessionGenerator {
 
     // 0차: 시간이 모자라도 그 날 부위는 하나씩은 꼭 넣는다(세트를 2개까지 줄여서라도).
     // 1차: 부위별 할당 수까지. 2차: 남는 시간이 있으면 보조 운동으로 채운다.
-    for (var round = 0; round < 3; round++) {
+    // 3차 이후: 그래도 시간이 남으면 부위마다 하나씩 더(세트를 늘리지 않고 운동 추가).
+    for (var round = 0; round < 6; round++) {
       for (final g in round == 0 ? strengthGroups : order) {
         final already = countOf(g);
         final want = switch (round) {
           0 => already == 0 ? 1 : 0,
           1 => quota(g) - already,
-          _ => (hasMain && small.contains(g)) || already >= quota(g) + 1 ? 0 : 1,
+          _ => (hasMain && small.contains(g) && round < 4) || already >= quota(g) + round - 1 ? 0 : 1,
         };
         var added = 0;
         while (added < want && picked.length < maxExercises) {
           final candidate = _best(g, picked, usedEmphasis, lastEquipment, strengthGroups);
           if (candidate == null) break;
+          // 시간 채우기용 추가 운동은 직전 운동일에 한 운동(같은 계열 포함)이면 넣지 않는다.
+          if ((round >= 2 || picked.length >= _maxExercises(strengthGroups.length)) && (req.avoidIds.contains(candidate.id) || req.avoidIds.any((id) => familyOf(id) == familyOf(candidate.id)))) break;
           var planned = _plan(candidate);
           // 보조 부위 운동은 3세트까지(메인 부위 세트를 뺏지 않게).
           if (hasMain && small.contains(g) && planned.sets.length > 3) planned = planned.copyWith(sets: planned.sets.take(3).toList());
@@ -356,7 +360,7 @@ class SessionGenerator {
       exerciseId: ex.id,
       equipmentType: eq,
       restSeconds: 30,
-      sets: List.generate(2, (_) => SetEntry(targetReps: ex.repRange[1], targetWeight: light)),
+      sets: List.generate(req.profile.warmupSets.clamp(1, 5), (_) => SetEntry(targetReps: ex.repRange[1], targetWeight: light)),
       note: '워밍업 · 가볍게',
       warmup: true,
     );
@@ -654,6 +658,9 @@ class SessionGenerator {
 
     var reps = prog?.targetReps ?? LoadEstimator.targetReps(ex, level, req.profile.goal);
     var sets = LoadEstimator.setsFor(ex, level, req.profile.goal);
+    // 내 정보에서 정한 기본 세트 수가 있으면 그걸로(유산소 제외).
+    final mainSets = req.profile.mainSets;
+    if (mainSets != null && ex.loadType != LoadType.cardio) sets = mainSets.clamp(1, 8);
     if (req.intensityFactor < 0.95) {
       sets = max(2, (sets * req.intensityFactor).round());
     }
@@ -813,8 +820,9 @@ class SessionGenerator {
   /// 줄일 땐 세트가 가장 많은 운동(같으면 뒤쪽)부터 한 세트씩, 운동당 2세트까지.
   /// 그래도 넘치고 [canDrop]이면 뒤쪽 근력 운동을 뺀다.
   /// 늘릴 땐 앞 운동부터 한 세트씩 돌아가며(운동당 6세트까지).
+  /// 늘릴 때는 운동당 [maxSets]세트까지만(원래 더 많던 운동은 그대로). 더 남는 시간은 운동 추가로 채운다.
   static List<PlannedExercise> fitSets(List<PlannedExercise> plan, int minutes,
-      {bool grow = true, bool shrink = true, bool canDrop = true}) {
+      {bool grow = true, bool shrink = true, bool canDrop = true, int maxSets = 4}) {
     final out = List.of(plan);
     final orig = [for (final p in out) p.sets.length];
     bool editable(PlannedExercise p) {
@@ -855,7 +863,7 @@ class SessionGenerator {
         grew = false;
         for (var i = 0; i < out.length; i++) {
           final p = out[i];
-          if (!editable(p) || p.sets.length >= max(6, orig[i])) continue;
+          if (!editable(p) || p.sets.length >= max(maxSets, orig[i])) continue;
           final last = p.sets.last;
           final next = withSets(p, [
             ...p.sets,

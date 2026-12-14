@@ -3626,7 +3626,37 @@ class AppState extends ChangeNotifier {
           else
             _rescale(pe, from, loadFactor, steps: stepForPlan(existing)),
       ];
-      exercises = SessionGenerator.fitSets(exercises, minutes);
+      exercises = SessionGenerator.fitSets(exercises, minutes, maxSets: u.mainSets ?? 4);
+      // 세트를 기본 수까지 늘려도 시간이 남으면 그 날 부위 운동을 더 넣는다(내가 고른 운동은 그대로).
+      if (SessionGenerator.estimateMinutes(exercises) < minutes - 8) {
+        final fresh = SessionGenerator(SessionRequest(
+          groups: existing.focus,
+          available: availableFor(existing),
+          progress: progress,
+          profile: u,
+          minutesBudget: minutes + 30,
+          intensityFactor: existing.intensityFactor,
+          loadFactor: loadFactor,
+          now: dateOnly(date),
+          equipmentMax: maxForPlan(existing),
+          equipmentStep: stepForPlan(existing),
+          machines: machinesForPlan(existing),
+          seed: dateOnly(date).millisecondsSinceEpoch ~/ 86400000,
+        )).generate();
+        final have = {for (final e in exercises) e.exerciseId};
+        final strength = exercises.where((e) => !e.warmup && exerciseById(e.exerciseId)?.loadType != LoadType.cardio).length;
+        var added = 0;
+        for (final e in fresh) {
+          if (e.warmup || have.contains(e.exerciseId) || exerciseById(e.exerciseId)?.loadType == LoadType.cardio) continue;
+          if (strength + added >= 9) break;
+          final at = exercises.lastIndexWhere((x) => !x.warmup && exerciseById(x.exerciseId)?.loadType != LoadType.cardio) + 1;
+          final trial = List.of(exercises)..insert(at, e);
+          if (SessionGenerator.estimateMinutes(trial) > minutes) continue;
+          exercises = trial;
+          have.add(e.exerciseId);
+          added++;
+        }
+      }
     } else {
       exercises = SessionGenerator(SessionRequest(
         groups: existing.focus,
@@ -3644,7 +3674,7 @@ class AppState extends ChangeNotifier {
         cardioOverride: existing.custom ? existing.focus.contains(MuscleGroup.cardio) : null,
       )).generate();
       // 운동 개수 상한 때문에 시간이 남으면 세트를 늘려 채운다.
-      exercises = SessionGenerator.fitSets(exercises, minutes, shrink: false);
+      exercises = SessionGenerator.fitSets(exercises, minutes, shrink: false, maxSets: u.mainSets ?? 4);
     }
     final plan = DayPlan(
       id: existing.id,

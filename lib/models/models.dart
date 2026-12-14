@@ -443,6 +443,8 @@ class UserProfile {
     this.theme = 'basic',
     this.oneSetEdit = false,
     this.splitCustom = false,
+    this.mainSets,
+    this.warmupSets = 2,
     List<List<MuscleGroup>>? customSplit,
     Map<String, double>? recoveryAdjust,
     Map<String, DateTime>? recoveryAsked,
@@ -629,6 +631,12 @@ class UserProfile {
   /// 분할을 직접 정했는지. 켜져 있으면 [customSplit]의 날 순서대로 돈다([splitDays]는 그 날 수).
   bool splitCustom;
 
+  /// 본 운동 기본 세트 수(null이면 자동: 복합 4·고립 3). 시간이 남으면 세트 대신 운동을 더 넣는다.
+  int? mainSets;
+
+  /// 워밍업 운동 기본 세트 수.
+  int warmupSets;
+
   /// 직접 정한 분할: 날마다 하는 부위들.
   final List<List<MuscleGroup>> customSplit;
 
@@ -697,6 +705,8 @@ class UserProfile {
         'theme': theme,
         if (oneSetEdit) 'oneSetEdit': true,
         if (splitCustom) 'splitCustom': true,
+        if (mainSets != null) 'mainSets': mainSets,
+        if (warmupSets != 2) 'warmupSets': warmupSets,
         if (customSplit.isNotEmpty) 'customSplit': [for (final d in customSplit) [for (final g in d) g.name]],
         if (recoveryAdjust.isNotEmpty) 'recoveryAdjust': recoveryAdjust,
         if (recoveryAsked.isNotEmpty) 'recoveryAsked': {for (final e in recoveryAsked.entries) e.key: e.value.toIso8601String()},
@@ -783,6 +793,8 @@ class UserProfile {
         theme: (j['theme'] as String?) ?? 'basic',
         oneSetEdit: j['oneSetEdit'] == true,
         splitCustom: j['splitCustom'] == true,
+        mainSets: (j['mainSets'] as num?)?.toInt(),
+        warmupSets: (j['warmupSets'] as num?)?.toInt() ?? 2,
         customSplit: [
           for (final d in ((j['customSplit'] as List?) ?? const []))
             [for (final g in (d as List)) if (MuscleGroup.values.any((m) => m.name == g)) MuscleGroup.parse(g as String)],

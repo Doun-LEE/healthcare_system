@@ -41,13 +41,14 @@ void main() {
     final w = p.exercises.firstWhere((e) => !e.warmup && e.sets.any((x) => x.targetWeight > 0)).sets.last.targetWeight;
 
     p = (await s.applyCondition(s.today, condition: 9, loadFactor: 1.0, minutes: 150))!;
-    expect(_ids(p), ids);
+    // 내가 고른 운동은 순서 그대로 남고, 시간이 남으면 세트 대신 운동이 더해진다.
+    expect(_ids(p).where(ids.contains).toList(), ids);
+    expect(p.exercises.where((e) => !e.warmup).every((e) => e.sets.length <= 4 || ids.contains(e.exerciseId)), isTrue);
     expect(p.custom, isTrue);
     final longSets = p.exercises.fold<int>(0, (a, e) => a + e.sets.length);
 
     p = (await s.applyCondition(s.today, condition: 4, loadFactor: 0.8, minutes: 60))!;
-    expect(_ids(p).length, lessThanOrEqualTo(ids.length));
-    expect(ids.toSet().containsAll(_ids(p)), isTrue);
+    expect(_ids(p).where(ids.contains).length, lessThanOrEqualTo(ids.length));
     expect(p.exercises.fold<int>(0, (a, e) => a + e.sets.length), lessThan(longSets));
     expect(p.estimatedMinutes, lessThanOrEqualTo(60));
     final w2 = p.exercises.firstWhere((e) => !e.warmup && e.sets.any((x) => x.targetWeight > 0)).sets.last.targetWeight;
