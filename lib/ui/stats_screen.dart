@@ -155,7 +155,7 @@ class _StatsScreenState extends State<StatsScreen> {
             _Card(
               title: '근육별 회복 상태',
               subtitle: '지금 기준. 피로한 근육부터 보여줘요.',
-              child: MuscleRecoveryList(items: MuscleRecovery.compute(state.myPlans)),
+              child: MuscleRecoveryList(items: MuscleRecovery.compute(state.myPlans, user: state.currentUser)),
             ),
           ],
 

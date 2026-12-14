@@ -10,6 +10,7 @@ import 'dart:math';
 import '../data/body_model.dart';
 import '../data/catalog.dart';
 import '../models/models.dart';
+import 'recovery.dart';
 
 const primaryWeight = 1.0;
 const secondaryWeight = 0.4;
@@ -222,7 +223,7 @@ class MuscleRecovery {
   }
 
   /// 최근 [days]일의 완료 세션으로 계산. 보조근은 회복에 절반만 필요하다고 본다.
-  static List<MuscleRecovery> compute(List<DayPlan> plans, {DateTime? now, int days = 30}) {
+  static List<MuscleRecovery> compute(List<DayPlan> plans, {DateTime? now, int days = 30, UserProfile? user}) {
     final t = now ?? DateTime.now();
     final since = t.subtract(Duration(days: days));
     final lastP = <Muscle, DateTime>{}, lastS = <Muscle, DateTime>{};
@@ -248,7 +249,7 @@ class MuscleRecovery {
     }
     final out = <MuscleRecovery>[];
     for (final m in Muscle.values) {
-      final need = restRules[m.group]!.recoveryHours.toDouble();
+      final need = recoveryHoursFor(m.group, user);
       double ratio = 2;
       DateTime? last;
       var primary = false;

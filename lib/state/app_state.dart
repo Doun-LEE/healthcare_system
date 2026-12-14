@@ -4,6 +4,7 @@ library;
 import '../engine/alcohol.dart';
 import '../engine/fatigue.dart';
 import '../engine/gear.dart';
+import '../engine/recovery.dart';
 import '../engine/plan_overview.dart';
 import '../engine/plateau.dart';
 import '../engine/training_style.dart';
@@ -250,6 +251,37 @@ class AppState extends ChangeNotifier {
     plan.custom = true;
     await _save();
     await resyncPartnerDay(plan);
+  }
+
+  /// 회복 시간이 막 지나서 '회복됐나요?' 물어볼 부위(없으면 null).
+  RecoveryCheck? get recoveryCheck {
+    final u = currentUser;
+    if (u == null) return null;
+    return pendingRecoveryCheck(myPlans, u);
+  }
+
+  /// '회복됐나요?' 답: 그 부위 회복 시간 보정을 조금씩 옮긴다([feel]이 null이면 묻기만 끝냄).
+  Future<void> answerRecovery(MuscleGroup g, RecoveryFeel? feel) async {
+    final u = currentUser;
+    if (u == null) return;
+    u.recoveryAsked[g.name] = DateTime.now();
+    if (feel != null) {
+      final next = ((u.recoveryAdjust[g.name] ?? 1.0) * feel.factor).clamp(0.75, 1.6);
+      if ((next - 1.0).abs() < 0.01) {
+        u.recoveryAdjust.remove(g.name);
+      } else {
+        u.recoveryAdjust[g.name] = double.parse(next.toStringAsFixed(3));
+      }
+    }
+    await _save();
+  }
+
+  /// 배운 회복 보정을 지운다(기본값과 몸 조건만 쓰기).
+  Future<void> resetRecoveryAdjust() async {
+    final u = currentUser;
+    if (u == null) return;
+    u.recoveryAdjust.clear();
+    await _save();
   }
 
   /// 운동 시작 시각을 직접 정한다(늦게 누른 경우).

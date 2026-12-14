@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../data/catalog.dart';
 import '../engine/gear.dart';
 import '../engine/load_estimator.dart';
+import '../engine/recovery.dart';
 import '../engine/splits.dart';
 import '../engine/session_generator.dart';
 import '../models/models.dart';
@@ -195,6 +196,30 @@ class ProfileScreen extends StatelessWidget {
                     style: text.bodyMedium,
                   ),
                   Text('근육 보정 ×${est.muscleFactor.toStringAsFixed(2)} · 체지방 보정 ×${est.fatFactor.toStringAsFixed(2)}. 실제 수행 결과로 매 세션 자동 보정됩니다.',
+                      style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(12)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Expanded(child: Text('내 회복 시간', style: text.labelLarge)),
+                    if (u.recoveryAdjust.isNotEmpty)
+                      TextButton(onPressed: () => state.resetRecoveryAdjust(), child: const Text('답한 것 지우기')),
+                  ]),
+                  Text(
+                    [
+                      for (final g in [MuscleGroup.legs, MuscleGroup.chest, MuscleGroup.back, MuscleGroup.shoulder, MuscleGroup.arms])
+                        '${g.label} ${recoveryHoursFor(g, u).round()}h${u.recoveryAdjust.containsKey(g.name) ? '*' : ''}',
+                    ].join(' · '),
+                    style: text.bodyMedium,
+                  ),
+                  Text('기본(하체 72h, 나머지 48h)에 나이·성별·경력·체격을 반영했어요. 회복 시간이 지나면 홈에서 "회복됐나요?"를 묻고, 답(*)에 따라 계속 다시 계산해요.',
                       style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                 ],
               ),

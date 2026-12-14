@@ -442,8 +442,12 @@ class UserProfile {
     Set<InjuryArea>? cautions,
     this.theme = 'basic',
     this.oneSetEdit = false,
+    Map<String, double>? recoveryAdjust,
+    Map<String, DateTime>? recoveryAsked,
     Set<Gear>? gear,
   })  : gear = gear ?? {},
+        recoveryAdjust = recoveryAdjust ?? {},
+        recoveryAsked = recoveryAsked ?? {},
         fixedSets = fixedSets ?? [],
         daySets = daySets ?? {},
         plateauReset = plateauReset ?? {},
@@ -619,6 +623,12 @@ class UserProfile {
   /// 처방 바꿀 때 그 세트만 바꿀지(아니면 다른 세트도 같은 만큼). 마지막 선택 기억.
   bool oneSetEdit;
 
+  /// 부위별 회복 시간 보정(MuscleGroup.name → 배수). '회복됐나요?' 답으로 배운다.
+  final Map<String, double> recoveryAdjust;
+
+  /// 부위별로 마지막으로 회복을 물어본 시각.
+  final Map<String, DateTime> recoveryAsked;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
@@ -677,6 +687,8 @@ class UserProfile {
         if (gear.isNotEmpty) 'gear': gear.map((g) => g.name).toList(),
         'theme': theme,
         if (oneSetEdit) 'oneSetEdit': true,
+        if (recoveryAdjust.isNotEmpty) 'recoveryAdjust': recoveryAdjust,
+        if (recoveryAsked.isNotEmpty) 'recoveryAsked': {for (final e in recoveryAsked.entries) e.key: e.value.toIso8601String()},
       };
 
   factory UserProfile.fromJson(Map<String, dynamic> j) => UserProfile(
@@ -759,6 +771,13 @@ class UserProfile {
             .toSet(),
         theme: (j['theme'] as String?) ?? 'basic',
         oneSetEdit: j['oneSetEdit'] == true,
+        recoveryAdjust: {
+          for (final e in ((j['recoveryAdjust'] as Map?) ?? const {}).entries) e.key as String: (e.value as num).toDouble(),
+        },
+        recoveryAsked: {
+          for (final e in ((j['recoveryAsked'] as Map?) ?? const {}).entries)
+            if (DateTime.tryParse(e.value as String) != null) e.key as String: DateTime.parse(e.value as String),
+        },
         gear: ((j['gear'] as List?) ?? const []).map((v) => Gear.tryParse(v as String)).whereType<Gear>().toSet(),
       );
 }

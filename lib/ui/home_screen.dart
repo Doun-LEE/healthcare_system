@@ -21,6 +21,7 @@ import 'widgets/partner_widgets.dart';
 import 'friends_screen.dart';
 import 'widgets/gym_update_banner.dart';
 import 'widgets/profile_button.dart';
+import 'widgets/recovery_ask.dart';
 
 // 하단 탭 순서: 오늘 · 달력 · 홈 · 기록 · 헬스장 (내 정보는 오른쪽 위 버튼).
 const _tabToday = 0, _tabStats = 3;
@@ -80,6 +81,9 @@ class HomeScreen extends StatelessWidget {
           const GymUpdateBanner(),
           const SizedBox(height: 6),
 
+          // 회복 시간이 막 지난 부위: '회복됐나요?'
+          const RecoveryAskCard(),
+
           // 오늘 운동(가장 크게): 상태에 따라 시작·이어서·기록 보기
           _TodayHero(plan: plan, onGo: () => onGoToTab(_tabToday), onStats: () => onGoToTab(_tabStats)),
 
@@ -97,7 +101,7 @@ class HomeScreen extends StatelessWidget {
           _WeekCard(state: state, wFrom: wFrom, week: week, planned: plannedThisWeek),
 
           // 부위별 회복 상태(지금 기준)
-          _RecoveryCard(items: MuscleRecovery.compute(state.myPlans)),
+          _RecoveryCard(items: MuscleRecovery.compute(state.myPlans, user: user)),
 
           // 최근 운동 한 번
           if (state.myPlans.where((p) => p.isFinished && !p.isRest && p.date.isBefore(today)).isNotEmpty)

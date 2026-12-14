@@ -19,6 +19,7 @@ import '../data/catalog.dart';
 import '../models/models.dart';
 import '../data/body_model.dart';
 import 'muscle_stats.dart';
+import 'recovery.dart';
 import 'session_generator.dart';
 import 'splits.dart';
 
@@ -159,7 +160,7 @@ class Planner {
       final at = date.add(const Duration(hours: 18));
       return {
         for (final e in lastMuscle.entries)
-          e.key: (at.difference(e.value).inMinutes / 60 / restRules[e.key.group]!.recoveryHours).clamp(0.0, 1.0),
+          e.key: (at.difference(e.value).inMinutes / 60 / recoveryHoursFor(e.key.group, input.profile)).clamp(0.0, 1.0),
       };
     }
 
@@ -364,8 +365,8 @@ class Planner {
       if (g == MuscleGroup.arms && i > 0) continue;
       final l = last[g];
       if (l == null) continue;
-      final hours = date.difference(l).inHours;
-      if (hours < restRules[g]!.recoveryHours) return false;
+      final hours = date.difference(l).inMinutes / 60;
+      if (hours < recoveryHoursFor(g, input.profile)) return false;
     }
     return true;
   }
@@ -379,7 +380,7 @@ class Planner {
       if (g == MuscleGroup.arms && i > 0) continue;
       final l = last[g];
       if (l == null) continue;
-      final r = l.add(Duration(hours: restRules[g]!.recoveryHours));
+      final r = l.add(Duration(minutes: (recoveryHoursFor(g, input.profile) * 60).round()));
       if (r.isAfter(at)) at = r;
     }
     return at;
