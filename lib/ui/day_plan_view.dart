@@ -1097,14 +1097,39 @@ class _ExerciseCard extends StatelessWidget {
     final handles = open && baseGrip != null ? (gripOptions[pe.exerciseId] ?? const <String>[]) : const <String>[];
     final frogs = grips.isEmpty ? const <(String, String)>[] : [for (final f in frogGripsFor(pe.exerciseId)) if (exerciseById(f.$2)?.canDoWith(avail) ?? false) f];
     final pickable = gear.length + tools.length >= 2 || grips.length >= 2 || handles.length >= 2;
+    // 슈퍼세트: 묶음 표시(A1·A2)와 테두리, 앞뒤 카드 간격 좁히기.
+    final group = state.supersetOf(plan, pe);
+    final inSs = group.length > 1;
+    final ssNext = state.supersetNextCandidate(plan, pe);
+    final canLink = editable && !plan.isFinished && ssNext != null && (pe.superset == null || ssNext.superset != pe.superset);
+    String? ssLabel;
+    if (inSs) {
+      final ids = <String>[];
+      for (final e in plan.exercises) {
+        if (e.superset != null && !ids.contains(e.superset)) ids.add(e.superset!);
+      }
+      final letter = String.fromCharCode(65 + ids.indexOf(pe.superset!).clamp(0, 25));
+      ssLabel = '$letter${group.indexOf(pe) + 1}';
+    }
+    final baseShape = Theme.of(context).cardTheme.shape;
+    final ssShape = inSs && baseShape is RoundedRectangleBorder ? baseShape.copyWith(side: BorderSide(color: cs.primary, width: 1.5)) : null;
 
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 6),
+      margin: EdgeInsets.only(top: inSs && group.first != pe ? 2 : 6, bottom: inSs && group.last != pe ? 2 : 6),
+      shape: ssShape ?? (inSs ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: cs.primary, width: 1.5)) : null),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (ssLabel != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  group.last == pe ? '🔗 슈퍼세트 $ssLabel · 끝나면 휴식 ${pe.restSeconds}초' : '🔗 슈퍼세트 $ssLabel · 쉬지 않고 다음 운동으로',
+                  style: text.labelMedium?.copyWith(color: cs.primary, fontWeight: FontWeight.w700),
+                ),
+              ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1255,6 +1280,10 @@ class _ExerciseCard extends StatelessWidget {
                           await WorkoutPhotoSheet.show(context, plan, target: pe);
                         case 'clearCardio':
                           await state.recordCardio(plan, ex, 0, CardioStats(), target: pe);
+                        case 'ssLink':
+                          await state.linkSuperset(plan, pe);
+                        case 'ssUnlink':
+                          await state.unlinkSuperset(plan, pe);
                         case 'up':
                           await state.moveExercise(plan, pe, -1);
                         case 'down':
@@ -1300,6 +1329,9 @@ class _ExerciseCard extends StatelessWidget {
                       if (pe.skipMine) const PopupMenuItem(value: 'unskip', child: Text('나도 다시 하기')),
                       if (isCardio) const PopupMenuItem(value: 'photo', child: Text('📷 기록 사진으로 채우기')),
                       if (isCardio && pe.cardio != null && !pe.cardio!.isEmpty) const PopupMenuItem(value: 'clearCardio', child: Text('세부 기록 지우기')),
+                      if (canLink)
+                        PopupMenuItem(value: 'ssLink', child: Text('🔗 다음 운동과 슈퍼세트로 묶기 (${exerciseById(ssNext.exerciseId)?.name ?? ''})')),
+                      if (inSs && editable && !plan.isFinished) const PopupMenuItem(value: 'ssUnlink', child: Text('슈퍼세트에서 빼기')),
                       const PopupMenuItem(value: 'up', child: Text('↑ 위로')),
                       const PopupMenuItem(value: 'down', child: Text('↓ 아래로')),
                       PopupMenuItem(value: 'swap', child: Text('다른 운동으로 교체')),
@@ -1327,7 +1359,21 @@ class _ExerciseCard extends StatelessWidget {
                 onToggle: () async {
                   await state.toggleSet(plan, pe, i);
                   // 파트너와 함께하는 날은 서로 번갈아 하니 휴식 타이머를 띄우지 않는다.
-                  if (plan.partnerName == null && pe.sets[i].completed && pe.restSeconds > 0 && i < pe.sets.length - 1 && context.mounted) {
+                  if (!pe.sets[i].completed || !context.mounted) return;
+                  // 슈퍼세트: 다음 운동의 같은 세트가 남았으면 쉬지 않고 바로 넘어간다.
+                  final k = group.indexOf(pe);
+                  final after = inSs && k < group.length - 1 ? group[k + 1] : null;
+                  if (after != null && i < after.sets.length && !after.sets[i].completed) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      duration: const Duration(seconds: 2),
+                      content: Text('🔗 바로 ${exerciseById(after.exerciseId)?.name ?? '다음 운동'} ${i + 1}세트'),
+                    ));
+                    return;
+                  }
+                  // 묶음 마지막 운동이면 묶음 중 가장 세트가 많은 운동 기준으로 다음 라운드가 남았는지 본다.
+                  final rounds = inSs ? group.map((e) => e.sets.length).reduce(max) : pe.sets.length;
+                  // 파트너와 함께하는 날은 서로 번갈아 하니 휴식 타이머를 띄우지 않는다.
+                  if (plan.partnerName == null && pe.restSeconds > 0 && i < rounds - 1) {
                     RestTimerSheet.show(context, pe.restSeconds);
                   }
                 },

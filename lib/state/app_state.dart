@@ -547,7 +547,9 @@ class AppState extends ChangeNotifier {
             note: '${gym.name}: ${pe.equipmentType.label} 대신 ${eq.label}',
             personal: pe.personal,
             cardio: pe.cardio,
-          )..gearPct = pe.gearPct;
+          )
+            ..gearPct = pe.gearPct
+            ..superset = pe.superset;
           msgs.add('${ex.name}: ${pe.equipmentType.label} → ${eq.label}');
         }
         continue;
@@ -575,7 +577,9 @@ class AppState extends ChangeNotifier {
         ),
         note: '${gym.name}에 ${pe.equipmentType.label} 없음 → ${ex.name} 대체',
         personal: pe.personal,
-      )..gearPct = base.gearPct;
+      )
+        ..gearPct = base.gearPct
+        ..superset = pe.superset;
       msgs.add('${ex.name} → ${alt.name} (${eq.label})');
     }
     plan.gymId = gymId;
@@ -609,6 +613,7 @@ class AppState extends ChangeNotifier {
   Future<void> load() async {
     _data = await _store.load();
     _registerCustomMoves();
+    _cleanSupersets();
     // 중복 정리를 먼저 해야, 정리된 걸 '내가 고친 것'으로 잡아 친구에게 수정 알림이 가지 않는다.
     _dedupeEquipment();
     _snapshotEntities();
@@ -843,6 +848,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> _save() async {
     _registerCustomMoves();
+    _cleanSupersets();
     _promoteWarmups();
     _learnWarmups();
     _learnOneSide();
@@ -3054,6 +3060,84 @@ class AppState extends ChangeNotifier {
   }
 
   /// 운동 순서를 [delta]만큼 이동(-1 위로, +1 아래로).
+  /// 슈퍼세트에서 [pe] 바로 다음에 붙는 운동(나만 빼기·워밍업 제외). 없으면 null.
+  PlannedExercise? supersetNextCandidate(DayPlan plan, PlannedExercise pe) {
+    final i = plan.exercises.indexOf(pe);
+    if (i < 0 || pe.warmup || pe.skipMine || i + 1 >= plan.exercises.length) return null;
+    final n = plan.exercises[i + 1];
+    if (n.warmup || n.skipMine) return null;
+    if (exerciseById(n.exerciseId)?.loadType == LoadType.cardio || exerciseById(pe.exerciseId)?.loadType == LoadType.cardio) return null;
+    return n;
+  }
+
+  /// 같은 슈퍼세트 묶음의 운동들(순서대로). 묶이지 않았으면 [pe] 하나.
+  List<PlannedExercise> supersetOf(DayPlan plan, PlannedExercise pe) {
+    final id = pe.superset;
+    if (id == null) return [pe];
+    final i = plan.exercises.indexOf(pe);
+    if (i < 0) return [pe];
+    var a = i, b = i;
+    while (a > 0 && plan.exercises[a - 1].superset == id) {
+      a--;
+    }
+    while (b + 1 < plan.exercises.length && plan.exercises[b + 1].superset == id) {
+      b++;
+    }
+    return plan.exercises.sublist(a, b + 1);
+  }
+
+  /// [pe]와 바로 다음 운동을 슈퍼세트로 묶는다(이미 묶음이면 거기에 이어 붙임).
+  Future<void> linkSuperset(DayPlan plan, PlannedExercise pe) async {
+    final n = supersetNextCandidate(plan, pe);
+    if (n == null) return;
+    final id = pe.superset ?? n.superset ?? newId();
+    final old = n.superset;
+    if (old != null && old != id) {
+      for (final e in plan.exercises) {
+        if (e.superset == old) e.superset = id;
+      }
+    }
+    pe.superset = id;
+    n.superset = id;
+    _markCustom(plan);
+    plan.estimatedMinutes = SessionGenerator.estimateMinutes(plan.exercises);
+    await _save();
+    await resyncPartnerDay(plan);
+  }
+
+  /// [pe]를 슈퍼세트에서 뺀다(둘만 묶였으면 묶음이 풀림).
+  Future<void> unlinkSuperset(DayPlan plan, PlannedExercise pe) async {
+    if (pe.superset == null) return;
+    final group = supersetOf(plan, pe);
+    final i = group.indexOf(pe);
+    pe.superset = null;
+    // 가운데를 빼면 앞뒤가 따로 묶음이 되게 뒤쪽은 새 id.
+    if (i > 0 && i < group.length - 1) {
+      final id = newId();
+      for (final e in group.sublist(i + 1)) {
+        e.superset = id;
+      }
+    }
+    _cleanSupersets();
+    plan.estimatedMinutes = SessionGenerator.estimateMinutes(plan.exercises);
+    await _save();
+    await resyncPartnerDay(plan);
+  }
+
+  /// 순서를 바꾸거나 빼서 혼자 남은 슈퍼세트 표시는 지운다.
+  void _cleanSupersets() {
+    for (final p in _data.plans) {
+      final xs = p.exercises;
+      for (var i = 0; i < xs.length; i++) {
+        final id = xs[i].superset;
+        if (id == null) continue;
+        final prev = i > 0 && xs[i - 1].superset == id;
+        final next = i + 1 < xs.length && xs[i + 1].superset == id;
+        if (!prev && !next) xs[i].superset = null;
+      }
+    }
+  }
+
   Future<void> moveExercise(DayPlan plan, PlannedExercise ex, int delta) async {
     _markCustom(plan);
     final i = plan.exercises.indexOf(ex);
@@ -3280,6 +3364,7 @@ class AppState extends ChangeNotifier {
       await _save();
       return;
     }
+    next.superset ??= old.superset;
     plan.exercises[i] = next;
     if (shared) {
       plan.jointAt = DateTime.now().toUtc();
@@ -5200,7 +5285,8 @@ class AppState extends ChangeNotifier {
             note: '${source.date.month}/${source.date.day} 루틴 그대로',
           )
             ..grip = e.grip
-            ..gearPct = e.gearPct,
+            ..gearPct = e.gearPct
+            ..superset = e.superset,
     ]..removeWhere((e) => e.sets.isEmpty);
     if (exercises.isEmpty) return null;
     final title = '${source.displayTitle.split(' · ').first} (${source.date.month}/${source.date.day} 복사)';

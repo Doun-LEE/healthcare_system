@@ -1383,6 +1383,9 @@ class PlannedExercise {
   /// 보조 장비(벨트·스트랩 등)로 올려 둔 %. 진행 계산 때는 빼고 본다.
   int gearPct = 0;
 
+  /// 슈퍼세트 묶음 id. 바로 붙어 있는 같은 id 운동끼리 쉬지 않고 번갈아 한다.
+  String? superset;
+
   /// 피로를 덜기 전 세트별 무게(되돌릴 때). 덜지 않았으면 null.
   List<double>? fresh;
 
@@ -1413,6 +1416,7 @@ class PlannedExercise {
         if (grip != null) 'grip': grip,
         if (fatiguePct != 0) 'fatigue': fatiguePct,
         if (gearPct != 0) 'gearPct': gearPct,
+        if (superset != null) 'ss': superset,
         if (fresh != null) 'fresh': fresh,
       };
 
@@ -1437,6 +1441,7 @@ class PlannedExercise {
         ..grip = j['grip'] as String?
         ..fatiguePct = (j['fatigue'] as int?) ?? 0
         ..gearPct = (j['gearPct'] as int?) ?? 0
+        ..superset = j['ss'] as String?
         ..fresh = (j['fresh'] as List?)?.map((e) => (e as num).toDouble()).toList();
 
   /// 같은 운동을 몇 가지만 바꾼 복사본.
@@ -1457,7 +1462,8 @@ class PlannedExercise {
       )
         ..fromSet = fromSet
         ..grip = grip
-        ..gearPct = gearPct;
+        ..gearPct = gearPct
+        ..superset = superset;
 }
 
 enum DayKind { workout, rest }

@@ -862,7 +862,8 @@ class SessionGenerator {
   /// 세션의 총 예상 시간(분).
   static int estimateMinutes(List<PlannedExercise> plan) {
     var sec = _overheadMin * 60;
-    for (final p in plan) {
+    for (var k = 0; k < plan.length; k++) {
+      final p = plan[k];
       // 워밍업은 고정 준비 시간(_overheadMin)에 포함. 파트너 날 '나만 빼기'한 운동은 내 시간에서 뺀다.
       if (p.warmup || p.skipMine) continue;
       final ex = exerciseById(p.exerciseId);
@@ -876,6 +877,10 @@ class SessionGenerator {
         sec += _workSeconds(s.targetReps, ex.unilateral || p.oneSide) + p.restSeconds;
       }
       sec -= p.restSeconds;
+      // 슈퍼세트: 다음 운동으로 바로 넘어가니 이 운동의 세트 사이 휴식은 없다(묶음 마지막 운동만 쉼).
+      if (p.superset != null && k + 1 < plan.length && plan[k + 1].superset == p.superset) {
+        sec -= p.restSeconds * (p.sets.length - 1);
+      }
     }
     return (sec / 60).ceil();
   }
