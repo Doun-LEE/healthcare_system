@@ -44,4 +44,19 @@ void main() {
     await s.unlinkSuperset(p, b);
     expect(a.superset, isNull);
   });
+
+  test('직접 바꾼 운동 순서는 앱을 다시 열거나 구역 순서 설정을 바꿔도 그대로', () async {
+    final s = await _state();
+    final p = s.planOn(s.today)!;
+    final last = p.exercises.last;
+    while (p.exercises.first != last) {
+      await s.moveExercise(p, last, -1);
+    }
+    final ids = [for (final e in p.exercises) e.exerciseId];
+    expect(p.ordered, isTrue);
+    await s.catchUpMissed();
+    await s.updateProfile((u) => u.sectionOrder = ['lower', 'upper', 'abs', 'cardio']);
+    expect([for (final e in s.planOn(s.today)!.exercises) e.exerciseId], ids);
+    expect(DayPlan.fromJson(p.toJson()).ordered, isTrue);
+  });
 }

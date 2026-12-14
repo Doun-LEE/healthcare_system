@@ -1439,7 +1439,7 @@ class AppState extends ChangeNotifier {
     // 구역 순서를 바꾸면 오늘부터 아직 안 끝낸 루틴도 그 순서로 바로 맞춘다.
     if (u.sectionOrder.join(',') != sectionsBefore) {
       for (final p in myPlans) {
-        if (p.isFinished || p.date.isBefore(today) || p.exercises.length < 2) continue;
+        if (p.ordered || p.isFinished || p.date.isBefore(today) || p.exercises.length < 2) continue;
         final sorted = SessionGenerator.sortSections(p.exercises, u.sectionOrder);
         p.exercises
           ..clear()
@@ -3140,6 +3140,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> moveExercise(DayPlan plan, PlannedExercise ex, int delta) async {
     _markCustom(plan);
+    plan.ordered = true;
     final i = plan.exercises.indexOf(ex);
     final j = i + delta;
     if (i < 0 || j < 0 || j >= plan.exercises.length) return;
@@ -3153,6 +3154,7 @@ class AppState extends ChangeNotifier {
   /// 드래그로 순서 변경(onReorderItem: newIndex는 제거 후 기준).
   Future<void> reorderExercise(DayPlan plan, int oldIndex, int newIndex) async {
     _markCustom(plan);
+    plan.ordered = true;
     if (oldIndex < 0 || oldIndex >= plan.exercises.length) return;
     final ex = plan.exercises.removeAt(oldIndex);
     plan.exercises.insert(newIndex.clamp(0, plan.exercises.length), ex);
@@ -3164,6 +3166,7 @@ class AppState extends ChangeNotifier {
   /// 화면에 보이는(나만 빼기 안 한) 운동들의 새 순서를 반영. 뺀 운동은 원래 자리를 그대로 둔다.
   Future<void> reorderActive(DayPlan plan, List<PlannedExercise> active) async {
     _markCustom(plan);
+    plan.ordered = true;
     var k = 0;
     for (var i = 0; i < plan.exercises.length && k < active.length; i++) {
       if (!plan.exercises[i].skipMine) plan.exercises[i] = active[k++];
@@ -3202,7 +3205,8 @@ class AppState extends ChangeNotifier {
     // 예전에 만든·받은 루틴도 구역 순서(스트레칭 맨 앞, 워밍업은 웨이트 바로 앞)로 맞춘다.
     var sorted = _dedupeDays();
     for (final p in myPlans) {
-      if (p.isFinished || p.date.isBefore(today) || p.exercises.length < 2 || p.exercises.any((e) => e.anyCompleted)) continue;
+      // 직접 순서를 바꾼 날은 그대로 둔다.
+      if (p.ordered || p.isFinished || p.date.isBefore(today) || p.exercises.length < 2 || p.exercises.any((e) => e.anyCompleted)) continue;
       final next = SessionGenerator.sortSections(p.exercises, u.sectionOrder);
       var same = true;
       for (var i = 0; i < next.length; i++) {
@@ -4387,10 +4391,12 @@ class AppState extends ChangeNotifier {
         changed = true;
       }
       if (changed || restored) {
-        final sorted = SessionGenerator.sortSections(p.exercises, u.sectionOrder);
-        p.exercises
-          ..clear()
-          ..addAll(sorted);
+        if (!p.ordered) {
+          final sorted = SessionGenerator.sortSections(p.exercises, u.sectionOrder);
+          p.exercises
+            ..clear()
+            ..addAll(sorted);
+        }
         p.estimatedMinutes = SessionGenerator.estimateMinutes(p.exercises);
       }
     }

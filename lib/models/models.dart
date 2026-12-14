@@ -1489,6 +1489,7 @@ class DayPlan {
     this.gymId,
     this.jointAt,
     this.custom = false,
+    this.ordered = false,
     this.budgetMinutes,
     this.gymConfirmed = false,
     this.alcVolume = 1.0,
@@ -1598,6 +1599,9 @@ class DayPlan {
   /// 이후 날짜를 자동으로 다시 맞출 때 이 날은 그대로 두고 기준으로 삼는다.
   bool custom;
 
+  /// 운동 순서를 직접 바꾼 날. 설정의 구역 순서로 다시 정렬하지 않는다.
+  bool ordered;
+
   /// 컨디션 카드에서 정한 오늘 운동 시간(분). 예상 시간과 달라도 이 값을 다시 보여준다.
   int? budgetMinutes;
 
@@ -1662,6 +1666,7 @@ class DayPlan {
         'gymId': gymId,
         if (jointAt != null) 'jointAt': jointAt!.toUtc().toIso8601String(),
         if (custom) 'custom': true,
+        if (ordered) 'ordered': true,
         if (budgetMinutes != null) 'budget': budgetMinutes,
         if (gymConfirmed) 'gymOk': true,
         if (alcVolume != 1.0) 'alcV': alcVolume,
@@ -1716,6 +1721,7 @@ class DayPlan {
         gymId: j['gymId'] as String?,
         jointAt: j['jointAt'] == null ? null : DateTime.tryParse(j['jointAt'] as String),
         custom: (j['custom'] as bool?) ?? false,
+        ordered: (j['ordered'] as bool?) ?? false,
         budgetMinutes: j['budget'] as int?,
         gymConfirmed: (j['gymOk'] as bool?) ?? false,
         alcVolume: (j['alcV'] as num?)?.toDouble() ?? 1.0,
