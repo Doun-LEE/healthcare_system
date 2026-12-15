@@ -34,4 +34,14 @@ void main() {
     final a = adviseNextSet(ex, s(10, 80, done: 13), SetEntry(targetReps: 10, targetWeight: 80), step: 5, factor: 0.5)!;
     expect(a.message, contains('42.5kg'));
   });
+
+  test('설정보다 무거운 무게로 했으면 횟수가 적어도 강도(1RM 환산)로 비교', () {
+    final row = exerciseById('bb_row')!;
+    // 목표 30kg×16회인데 60kg×10회 → 모자란 게 아니라 더 세게 한 것: 60kg 유지
+    final a = adviseNextSet(row, s(16, 30, done: 10, doneW: 60), SetEntry(targetReps: 16, targetWeight: 30), step: 2.5)!;
+    expect(a.weight, 60);
+    expect(a.reps, inInclusiveRange(8, 10));
+    expect(a.up, isTrue);
+    expect(a.message, isNot(contains('모자랐')));
+  });
 }

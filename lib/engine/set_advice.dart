@@ -80,6 +80,21 @@ SetAdvice? _advise(Exercise ex, SetEntry done, SetEntry next,
     final reps = next.targetReps >= done.targetReps ? next.effectiveReps : done.targetReps;
     return SetAdvice('올린 무게 성공! 다음 세트도 ${kg(w)} × $reps$unit로', weight: w, reps: reps);
   }
+  // 처방보다 무거운 무게로 했으면 횟수만 보지 말고 무게까지 합친 강도(추정 1RM)로 비교한다.
+  // 예: 목표 30kg×16회인데 60kg×10회를 했으면 모자란 게 아니라 훨씬 세게 한 것.
+  final tw = done.targetWeight;
+  if (diff < 0 && tw > 0 && w >= tw + step * 0.5) {
+    final want = tw * (1 + done.targetReps / 30);
+    if (e1rm >= want * 0.97) {
+      // 그 무게에서 피로를 감안해 할 수 있는 횟수(방금 한 횟수보다 많게는 안 잡는다).
+      final reps = max(1, min(r, (30 * (e1rm * 0.97 / w - 1)).round()));
+      return SetAdvice('설정(${kg(tw)} × ${done.targetReps}$unit)보다 세게 했어요 → 다음 세트도 ${kg(w)} × $reps$unit로',
+          weight: w, reps: reps);
+    }
+    final down = max(step, (forReps(next.targetReps) / step).floor() * step);
+    return SetAdvice('무게 대비 횟수가 조금 모자랐어요 → 다음 세트 ${kg(down)} × ${next.targetReps}$unit',
+        weight: down, reps: next.targetReps, up: down >= w);
+  }
   if (diff >= 3) {
     // 3회 이상 남았으면 추정 1RM으로 다음 목표 횟수 무게를 잡는다(한 칸 이상, 10% 이하로).
     final want = min(forReps(next.targetReps), w * 1.1);
