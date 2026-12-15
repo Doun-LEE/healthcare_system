@@ -1,5 +1,6 @@
 import 'package:fit_routine/core/store.dart';
 import 'package:fit_routine/engine/session_generator.dart';
+import 'package:fit_routine/engine/progression.dart';
 import 'package:fit_routine/models/models.dart';
 import 'package:fit_routine/state/app_state.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,5 +72,48 @@ void main() {
     final m = p.exercises.firstWhere((e) => e.exerciseId == id);
     expect(m.warmup, isFalse);
     expect(m.topSet.targetWeight, greaterThanOrEqualTo(light));
+  });
+
+  test('워밍업끼리도 슈퍼세트로 묶을 수 있다(워밍업-본 운동은 안 됨)', () async {
+    final s = await _state();
+    final p = s.planOn(s.today)!;
+    final xs = p.exercises;
+    for (var i = 0; i + 1 < xs.length; i++) {
+      final c = s.supersetNextCandidate(p, xs[i]);
+      if (xs[i].warmup != xs[i + 1].warmup) expect(c, isNull);
+    }
+    final w = [for (var i = 0; i + 1 < xs.length; i++) if (xs[i].warmup && xs[i + 1].warmup && s.supersetNextCandidate(p, xs[i]) != null) i];
+    if (w.isEmpty) return;
+    await s.linkSuperset(p, xs[w.first]);
+    expect(xs[w.first].superset, isNotNull);
+    expect(xs[w.first + 1].superset, xs[w.first].superset);
+  });
+
+  test('드랍세트: 마지막 세트 뒤에 약 75% 무게로 붙고, 세트 추가는 그 앞에, 진행 계산에선 빠진다', () async {
+    final s = await _state();
+    final p = s.planOn(s.today)!;
+    final pe = p.exercises.firstWhere((e) => !e.warmup && e.sets.isNotEmpty && e.topSet.targetWeight >= 20);
+    final n = pe.sets.length;
+    final w = pe.sets.last.targetWeight;
+    await s.addDropSet(p, pe);
+    expect(pe.sets.length, n + 1);
+    expect(pe.isDrop(n), isTrue);
+    expect(pe.sets.last.targetWeight, lessThan(w));
+    expect(pe.sets.last.targetWeight, greaterThanOrEqualTo(w * 0.6));
+    await s.addSet(p, pe);
+    expect(pe.isDrop(n + 1), isTrue);
+    expect(pe.isDrop(n), isFalse);
+    final j = PlannedExercise.fromJson(pe.toJson());
+    expect(j.drops, 1);
+    // 본 세트는 다 성공, 드랍세트는 횟수 모자람 → 실패로 보지 않는다.
+    for (final x in pe.sets) {
+      x.completed = true;
+    }
+    pe.sets.last.doneReps = 3;
+    final r = Progression.apply(pe, ExerciseProgress(exerciseId: pe.exerciseId, workingWeight: w, targetReps: pe.topSet.targetReps), DateTime(2026));
+    expect(r.progress.consecutiveFail, 0);
+    await s.removeDropSets(p, pe);
+    expect(pe.drops, 0);
+    expect(pe.sets.length, n + 1);
   });
 }

@@ -38,6 +38,10 @@ class Progression {
   }) {
     final ex = exerciseById(planned.exerciseId);
     if (ex == null) return ProgressionResult(current, '');
+    // 드랍세트는 일부러 무게를 내려 끝까지 하는 세트라 기준 무게·성공 판정에서 뺀다.
+    if (planned.drops > 0 && planned.sets.length > planned.drops) {
+      planned = planned.copyWith(sets: planned.sets.sublist(0, planned.sets.length - planned.drops));
+    }
 
     final done = planned.sets.where((s) => s.completed).toList();
     current.lastPerformed = performedAt;

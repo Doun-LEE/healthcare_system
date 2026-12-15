@@ -2931,11 +2931,41 @@ class AppState extends ChangeNotifier {
 
   Future<void> addSet(DayPlan plan, PlannedExercise ex) async {
     _markCustom(plan);
-    final last = ex.sets.last;
     // 유산소는 구간 추가: 직전 구간 레벨에서 5분으로 시작(레벨·시간은 바꿔서 기록).
     final cardio = exerciseById(ex.exerciseId)?.loadType == LoadType.cardio;
-    ex.sets.add(SetEntry(
-        targetReps: cardio ? 5 : last.targetReps, targetWeight: last.targetWeight, level: last.effectiveLevel ?? last.level, speed: last.effectiveSpeed, extra: true));
+    // 드랍세트가 있으면 그 앞(본 세트 끝)에 넣는다.
+    final at = ex.sets.length - ex.drops;
+    final base = ex.sets[max(0, at - 1)];
+    ex.sets.insert(at, SetEntry(
+        targetReps: cardio ? 5 : base.targetReps, targetWeight: base.targetWeight, level: base.effectiveLevel ?? base.level, speed: base.effectiveSpeed, extra: true));
+    await _save();
+    await resyncPartnerDay(plan);
+  }
+
+  /// 마지막 세트 뒤에 드랍세트 한 단계를 붙인다: 직전 세트 무게의 약 75%(기구 눈금), 같은 횟수.
+  Future<void> addDropSet(DayPlan plan, PlannedExercise pe) async {
+    final ex = exerciseById(pe.exerciseId);
+    if (ex == null || pe.sets.isEmpty || ex.loadType == LoadType.cardio || ex.loadType == LoadType.bodyweight) return;
+    _markCustom(plan);
+    final last = pe.sets.last;
+    final step = stepForPlan(plan)[pe.equipmentType] ?? ex.loadType.increment;
+    final w0 = last.effectiveWeight;
+    var w = ((w0 * 0.75) / step).floor() * step;
+    if (w >= w0) w = w0 - step;
+    pe.sets.add(SetEntry(targetReps: last.targetReps, targetWeight: max(step, w), extra: true));
+    pe.drops++;
+    plan.estimatedMinutes = SessionGenerator.estimateMinutes(plan.exercises);
+    await _save();
+    await resyncPartnerDay(plan);
+  }
+
+  /// 드랍세트를 모두 뺀다.
+  Future<void> removeDropSets(DayPlan plan, PlannedExercise pe) async {
+    if (pe.drops <= 0) return;
+    _markCustom(plan);
+    final keep = max(1, pe.sets.length - pe.drops);
+    pe.sets.removeRange(keep, pe.sets.length);
+    pe.drops = 0;
     await _save();
     await resyncPartnerDay(plan);
   }
@@ -2945,6 +2975,7 @@ class AppState extends ChangeNotifier {
     if (_awakenBlocks(plan.date, '세트를 뺄')) return;
     _markCustom(plan);
     if (ex.sets.length <= 1) return;
+    if (ex.drops > 0) ex.drops--;
     ex.sets.removeLast();
     await _save();
     await resyncPartnerDay(plan);
@@ -3152,9 +3183,11 @@ class AppState extends ChangeNotifier {
   /// 슈퍼세트에서 [pe] 바로 다음에 붙는 운동(나만 빼기·워밍업 제외). 없으면 null.
   PlannedExercise? supersetNextCandidate(DayPlan plan, PlannedExercise pe) {
     final i = plan.exercises.indexOf(pe);
-    if (i < 0 || pe.warmup || pe.skipMine || i + 1 >= plan.exercises.length) return null;
+    if (i < 0 || pe.skipMine || i + 1 >= plan.exercises.length) return null;
     final n = plan.exercises[i + 1];
-    if (n.warmup || n.skipMine) return null;
+    // 워밍업끼리, 본 운동끼리만 묶는다(워밍업 두 개를 번갈아 하는 것도 가능).
+    if (n.warmup != pe.warmup || n.skipMine) return null;
+    if (pe.warmup && (stretchIds.contains(pe.exerciseId) || stretchIds.contains(n.exerciseId))) return null;
     if (exerciseById(n.exerciseId)?.loadType == LoadType.cardio || exerciseById(pe.exerciseId)?.loadType == LoadType.cardio) return null;
     return n;
   }

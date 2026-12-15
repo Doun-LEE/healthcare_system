@@ -1280,6 +1280,10 @@ class _ExerciseCard extends StatelessWidget {
                           await WorkoutPhotoSheet.show(context, plan, target: pe);
                         case 'clearCardio':
                           await state.recordCardio(plan, ex, 0, CardioStats(), target: pe);
+                        case 'dropAdd':
+                          await state.addDropSet(plan, pe);
+                        case 'dropRemove':
+                          await state.removeDropSets(plan, pe);
                         case 'makeMain':
                           await state.makeMain(plan, pe);
                         case 'ssLink':
@@ -1331,6 +1335,10 @@ class _ExerciseCard extends StatelessWidget {
                       if (pe.skipMine) const PopupMenuItem(value: 'unskip', child: Text('나도 다시 하기')),
                       if (isCardio) const PopupMenuItem(value: 'photo', child: Text('📷 기록 사진으로 채우기')),
                       if (isCardio && pe.cardio != null && !pe.cardio!.isEmpty) const PopupMenuItem(value: 'clearCardio', child: Text('세부 기록 지우기')),
+                      if ((editable || logging) && !plan.isFinished && !pe.skipMine && !pe.warmup && !isCardio && !isBw)
+                        PopupMenuItem(value: 'dropAdd', child: Text(pe.drops == 0 ? '⬇ 마지막 세트에 드랍세트 추가' : '⬇ 드랍 한 단계 더')),
+                      if ((editable || logging) && !plan.isFinished && pe.drops > 0)
+                        const PopupMenuItem(value: 'dropRemove', child: Text('드랍세트 빼기')),
                       if (pe.warmup && editable && !plan.isFinished && !isCardio && !stretchIds.contains(pe.exerciseId))
                         const PopupMenuItem(value: 'makeMain', child: Text('워밍업 끄기 (본 운동으로)')),
                       if (canLink)
@@ -1349,6 +1357,7 @@ class _ExerciseCard extends StatelessWidget {
               _SetRow(
                 index: i,
                 set: pe.sets[i],
+                drop: pe.isDrop(i),
                 unit: unit,
                 showWeight: !isCardio && !isBw,
                 levelText: isCardio && pe.sets[i].effectiveLevel != null && cardioLevels[ex.id] != null
@@ -1367,6 +1376,14 @@ class _ExerciseCard extends StatelessWidget {
                   // 슈퍼세트: 다음 운동의 같은 세트가 남았으면 쉬지 않고 바로 넘어간다.
                   final k = group.indexOf(pe);
                   final after = inSs && k < group.length - 1 ? group[k + 1] : null;
+                  // 다음이 드랍세트면 쉬지 않고 바로 무게만 내려 이어서.
+                  if (pe.isDrop(i + 1) && !pe.sets[i + 1].completed) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      duration: Duration(seconds: 2),
+                      content: Text('⬇ 쉬지 말고 무게만 내려서 바로 드랍세트'),
+                    ));
+                    return;
+                  }
                   if (after != null && i < after.sets.length && !after.sets[i].completed) {
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                       duration: const Duration(seconds: 2),
@@ -1384,7 +1401,7 @@ class _ExerciseCard extends StatelessWidget {
                 onEdit: () => _editSet(context, state, i, unit, !isCardio && !isBw, planning: editable && !logging),
               ),
               // 방금 끝낸 세트(다음 세트는 아직) 아래에 다음 세트 추천.
-              if (logging && !pe.skipMine && !pe.warmup && pe.sets[i].completed && i + 1 < pe.sets.length && !pe.sets[i + 1].completed)
+              if (logging && !pe.skipMine && !pe.warmup && pe.sets[i].completed && i + 1 < pe.sets.length && !pe.sets[i + 1].completed && !pe.isDrop(i + 1))
                 if (adviseNextSet(ex, pe.sets[i], pe.sets[i + 1],
                     step: state.stepForPlan(plan)[pe.equipmentType] ?? ex.loadType.increment,
                     factor: state.weightFactor(plan, pe.equipmentType, pe: pe),
@@ -1802,6 +1819,7 @@ String _equipKind(EquipmentType t) {
 class _SetRow extends StatelessWidget {
   const _SetRow({
     required this.index,
+    this.drop = false,
     required this.set,
     required this.unit,
     required this.showWeight,
@@ -1816,6 +1834,9 @@ class _SetRow extends StatelessWidget {
   });
 
   final int index;
+
+  /// 드랍세트(마지막 세트 뒤 무게만 내려 이어서 하는 세트).
+  final bool drop;
   final SetEntry set;
 
   /// 기구별 '한쪽/양쪽' 표시 배율과 꼬리표(예: '한쪽').
@@ -1854,7 +1875,7 @@ class _SetRow extends StatelessWidget {
         child: Row(
           children: [
             Checkbox(value: set.completed, onChanged: editable ? (_) => onToggle() : null),
-            Text('${index + 1}세트', style: text.bodyMedium),
+            Text(drop ? '  ↳ 드랍' : '${index + 1}세트', style: text.bodyMedium?.copyWith(color: drop ? cs.primary : null, fontWeight: drop ? FontWeight.w600 : null)),
             const SizedBox(width: 12),
             Expanded(
               child: Text(

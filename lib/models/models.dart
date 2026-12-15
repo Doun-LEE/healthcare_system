@@ -1430,6 +1430,12 @@ class PlannedExercise {
   /// 피로를 덜기 전 세트별 무게(되돌릴 때). 덜지 않았으면 null.
   List<double>? fresh;
 
+  /// 맨 끝 몇 세트가 드랍세트인지(마지막 세트 뒤에 쉬지 않고 무게를 내려 이어서 한다).
+  int drops = 0;
+
+  /// [k]번째 세트가 드랍세트인지.
+  bool isDrop(int k) => drops > 0 && k >= sets.length - drops && k < sets.length;
+
   /// 유산소 세부 기록(거리·페이스·심박·케이던스 등). 워치·앱 기록 사진에서 읽어 온다.
   CardioStats? cardio;
 
@@ -1459,6 +1465,7 @@ class PlannedExercise {
         if (gearPct != 0) 'gearPct': gearPct,
         if (superset != null) 'ss': superset,
         if (fresh != null) 'fresh': fresh,
+        if (drops > 0) 'drops': drops,
       };
 
   factory PlannedExercise.fromJson(Map<String, dynamic> j) => PlannedExercise(
@@ -1483,7 +1490,8 @@ class PlannedExercise {
         ..fatiguePct = (j['fatigue'] as int?) ?? 0
         ..gearPct = (j['gearPct'] as int?) ?? 0
         ..superset = j['ss'] as String?
-        ..fresh = (j['fresh'] as List?)?.map((e) => (e as num).toDouble()).toList();
+        ..fresh = (j['fresh'] as List?)?.map((e) => (e as num).toDouble()).toList()
+        ..drops = (j['drops'] as int?) ?? 0;
 
   /// 같은 운동을 몇 가지만 바꾼 복사본.
   PlannedExercise copyWith({bool? personal, bool? skipMine, List<SetEntry>? sets, String? note, EquipmentType? equipmentType, bool clearMachine = false}) => PlannedExercise(
@@ -1504,7 +1512,8 @@ class PlannedExercise {
         ..fromSet = fromSet
         ..grip = grip
         ..gearPct = gearPct
-        ..superset = superset;
+        ..superset = superset
+        ..drops = sets == null || sets.length == this.sets.length ? drops : 0;
 }
 
 enum DayKind { workout, rest }
@@ -1677,7 +1686,8 @@ class DayPlan {
 
   /// 처방 외 추가로 완료한 세트 수(직접 추가한 세트 + 직접 추가한 운동의 세트).
   int get extraSetsDone => exercises.fold(
-      0, (a, e) => a + e.sets.where((s) => s.completed && (s.extra || (e.note ?? '').startsWith('직접 추가'))).length);
+      0, (a, e) => a + [for (var k = 0; k < e.sets.length; k++) if (!e.isDrop(k)) e.sets[k]]
+          .where((s) => s.completed && (s.extra || (e.note ?? '').startsWith('직접 추가'))).length);
 
   double get completionRatio {
     final mine = exercises.where((e) => !e.skipMine);
