@@ -57,7 +57,11 @@ jobs:
 
       - run: flutter pub get
       - run: flutter analyze
-      - run: flutter test
+      # 실패하면 어떤 테스트가 왜 실패했는지 공개 annotation으로 남긴다(로그는 로그인해야 보여서).
+      - run: |
+          set -o pipefail
+          flutter test --reporter expanded 2>&1 | tee test.log || { grep -E "\[E\]|Expected:|Actual:|Which:" test.log | head -30 | while IFS= read -r l; do echo "::error::$l"; done; exit 1; }
+        shell: bash
 
       - name: Restore release keystore
         if: github.event_name == 'push'
