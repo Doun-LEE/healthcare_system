@@ -1,4 +1,6 @@
+import 'package:fit_routine/core/store.dart';
 import 'package:fit_routine/models/models.dart';
+import 'package:fit_routine/state/app_state.dart';
 import 'package:fit_routine/services/chat.dart';
 import 'package:fit_routine/services/partner.dart';
 import 'package:fit_routine/services/routine_share.dart';
@@ -34,5 +36,32 @@ void main() {
     final m = ChatMessage.fromJson('id', {'fromUid': 'a', 'text': '📋 루틴 공유', 'code': 'FR1:abc', 'at': 0});
     expect(m.code, 'FR1:abc');
     expect(ChatMessage.fromJson('id', {'fromUid': 'a', 'text': 'hi'}).code, isNull);
+  });
+
+  test('불러올 루틴에 내 헬스장에 없는 기구가 있으면 그 종류를 알려 준다', () async {
+    final store = MemoryStore();
+    await store.save(AppData(
+      currentUserId: 'u',
+      profiles: [UserProfile(id: 'u', name: '나', onboarded: true)],
+      gyms: [Gym(id: 'g', name: '우리 헬스장', equipment: [GymEquipment(id: 'd', type: EquipmentType.dumbbell), GymEquipment(id: 'b', type: EquipmentType.flatBench)])],
+    ));
+    final s = AppState(store);
+    await s.load();
+    final code = encodeRoutine(DayPlan(
+      id: 'p',
+      userId: 'f',
+      date: DateTime(2026, 12, 18),
+      kind: DayKind.workout,
+      focus: [MuscleGroup.back],
+      exercises: [
+        PlannedExercise(exerciseId: 'pullover_m', equipmentType: EquipmentType.pulloverMachine, restSeconds: 60, sets: [SetEntry(targetReps: 12, targetWeight: 40)]),
+        PlannedExercise(exerciseId: 'db_pullover', equipmentType: EquipmentType.dumbbell, restSeconds: 60, sets: [SetEntry(targetReps: 12, targetWeight: 20)]),
+      ],
+    ));
+    final (gym, types) = s.missingEquipmentFor(code, DateTime.now());
+    expect(gym?.id, 'g');
+    expect(types, [EquipmentType.pulloverMachine]);
+    await s.addEquipment('g', EquipmentType.pulloverMachine, brand: 'x');
+    expect(s.missingEquipmentFor(code, DateTime.now()).$2, isEmpty);
   });
 }

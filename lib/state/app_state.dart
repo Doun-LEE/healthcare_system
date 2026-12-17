@@ -5454,6 +5454,26 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// 루틴 코드를 [date]에 넣을 때 그 날 헬스장에 없는 기구 종류(불러오기 전에 추가할지 묻는다).
+  /// 파트너 운동처럼 장소가 정해진 루틴이나 다른 곳에서 운동하는 날은 묻지 않는다.
+  (Gym?, List<EquipmentType>) missingEquipmentFor(String code, DateTime date) {
+    final shared = decodeRoutine(code);
+    if (shared == null || shared.venue != null) return (null, const []);
+    final existing = planOn(dateOnly(date));
+    if (existing != null && existing.atOtherGym) return (null, const []);
+    final gym = existing == null ? activeGym : gymOf(existing);
+    if (gym == null) return (null, const []);
+    final available = gym.availableTypes;
+    final out = <EquipmentType>[];
+    for (final item in shared.items) {
+      final ex = exerciseById(item.exerciseId);
+      if (ex == null || ex.canDoWith(available)) continue;
+      final t = item.equipment != null && ex.equipment.contains(item.equipment) ? item.equipment! : ex.equipment.first;
+      if (t != EquipmentType.bodyweight && !out.contains(t)) out.add(t);
+    }
+    return (gym, out);
+  }
+
   /// 친구 프로필에서 본 루틴(기록/예정)을 내 날짜로 가져온다.
   Future<DayPlan?> importPartnerPlan(PartnerPlan p, String fromName, DateTime date) =>
       importRoutine(encodePartnerPlan(p, from: fromName), date);
