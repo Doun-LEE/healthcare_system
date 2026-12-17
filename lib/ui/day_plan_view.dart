@@ -700,13 +700,17 @@ class _Header extends StatelessWidget {
             Row(children: [
               Icon(Icons.schedule, size: 16, color: cs.onPrimaryContainer),
               const SizedBox(width: 4),
-              Text('예상 ${plan.estimatedMinutes}분 · ${plan.exercises.length}개 운동',
-                  style: text.bodyMedium?.copyWith(color: cs.onPrimaryContainer)),
+              Flexible(
+                child: Text('예상 ${plan.estimatedMinutes}분 · ${plan.exercises.length}개 운동',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyMedium?.copyWith(color: cs.onPrimaryContainer)),
+              ),
               if (plan.intensityFactor < 1.0) ...[
                 const SizedBox(width: 10),
                 Icon(Icons.battery_3_bar, size: 16, color: cs.onPrimaryContainer),
-                Text(' 피로 누적 → 볼륨 ${(plan.intensityFactor * 100).round()}%',
-                    style: text.bodySmall?.copyWith(color: cs.onPrimaryContainer)),
+                Flexible(
+                  child: Text(' 피로 누적 → 볼륨 ${(plan.intensityFactor * 100).round()}%',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodySmall?.copyWith(color: cs.onPrimaryContainer)),
+                ),
               ],
             ]),
             if (plan.condition != null)
@@ -715,8 +719,10 @@ class _Header extends StatelessWidget {
                 child: Row(children: [
                   Icon(Icons.monitor_heart_outlined, size: 16, color: cs.onPrimaryContainer),
                   const SizedBox(width: 4),
-                  Text('컨디션 ${plan.condition}/10 · 무게 ${(plan.loadFactor * 100).round()}%',
-                      style: text.bodyMedium?.copyWith(color: cs.onPrimaryContainer)),
+                  Flexible(
+                    child: Text('컨디션 ${plan.condition}/10 · 무게 ${(plan.loadFactor * 100).round()}%',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodyMedium?.copyWith(color: cs.onPrimaryContainer)),
+                  ),
                 ]),
               ),
           ],
