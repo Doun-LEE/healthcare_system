@@ -249,7 +249,22 @@ class SessionGenerator {
       }
     }
     // 스트레칭은 맨 처음, 워밍업은 웨이트 구역 바로 앞(구역 순서에 따라 유산소·복근 뒤일 수 있다).
-    return sortSections([..._warmups(strengthGroups, picked), ...orderForSession(picked, req.profile)], req.profile.sectionOrder);
+    final out = sortSections([..._warmups(strengthGroups, picked), ...orderForSession(picked, req.profile)], req.profile.sectionOrder);
+    assignAltGroups(out, groups);
+    return out;
+  }
+
+  /// 두 부위로 쓰는 운동(덤벨 풀오버: 등·가슴)은 그 날 부위 쪽으로 잡는다.
+  /// 가슴 날의 풀오버가 '등'으로 표시·기록되지 않게. 사용자가 직접 바꾼 타깃은 그대로.
+  static void assignAltGroups(List<PlannedExercise> list, Iterable<MuscleGroup> focus) {
+    final f = focus.toSet();
+    for (final pe in list) {
+      if (pe.groupOverride != null) continue;
+      final ex = exerciseById(pe.exerciseId);
+      if (ex == null || f.contains(ex.group)) continue;
+      final alt = ex.altGroups.where(f.contains).firstOrNull;
+      if (alt != null) pe.groupOverride = alt;
+    }
   }
 
   /// 본 운동 전 워밍업: 동적 스트레칭 + 그 날 주요 부위 활성화 운동(가볍게 2세트).
@@ -285,6 +300,8 @@ class SessionGenerator {
     final major = groups.where((g) => g != MuscleGroup.cardio).toList()..shuffle(rnd);
     major.sort((a, b) => (req.yesterdayGroups.contains(a) ? 1 : 0) - (req.yesterdayGroups.contains(b) ? 1 : 0));
     final chosenGroups = major.take(cap).toList();
+    // 활성화 워밍업은 부위당 1개까지(등 하나만 하는 날에 워밍업 3개가 본 운동 힘을 빼지 않게).
+    final perGroupCap = min(cap, chosenGroups.length);
     final perGroup = <String>[];
     final pools = [
       for (final g in chosenGroups)
@@ -295,9 +312,9 @@ class SessionGenerator {
         ]..shuffle(rnd),
     ];
     var round = 0;
-    while (perGroup.length < cap && pools.any((q) => q.length > round)) {
+    while (perGroup.length < perGroupCap && pools.any((q) => q.length > round)) {
       for (final q in pools) {
-        if (perGroup.length >= cap) break;
+        if (perGroup.length >= perGroupCap) break;
         if (q.length > round && !perGroup.contains(q[round])) perGroup.add(q[round]);
       }
       round++;

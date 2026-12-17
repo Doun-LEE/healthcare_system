@@ -1140,7 +1140,7 @@ class _ExerciseCard extends StatelessWidget {
                             if (pickable) Icon(Icons.arrow_drop_down, size: 18, color: cs.primary),
                           ]),
                         ),
-                        Text('${pe.effectiveGroup.label}${pe.groupOverride != null ? '(타깃 변경)' : ''}${pe.restSeconds > 0 ? ' · 휴식 ${pe.restSeconds}초' : ''}${myEq != null && myEq.displayName != pe.equipmentType.label ? ' · ${pe.equipmentType.label}' : ''}',
+                        Text('${pe.effectiveGroup.label}${pe.groupOverride != null && pe.groupOverride != ex.group && !plan.focus.contains(pe.groupOverride) ? '(타깃 변경)' : ''}${pe.restSeconds > 0 ? ' · 휴식 ${pe.restSeconds}초' : ''}${myEq != null && myEq.displayName != pe.equipmentType.label ? ' · ${pe.equipmentType.label}' : ''}',
                             style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                         if (!isCardio && !isBw && myEq != null && myEq.sledMatters && pe.sets.isNotEmpty)
                           Builder(builder: (_) {
@@ -1262,7 +1262,7 @@ class _ExerciseCard extends StatelessWidget {
                             if (to != null) await _applySwap(context, state, ex, to);
                           } else if (v.startsWith('target:')) {
                             final g = v.substring(7);
-                            await state.setExerciseTarget(plan, pe, g == ex.group.name ? null : MuscleGroup.parse(g));
+                            await state.setExerciseTarget(plan, pe, MuscleGroup.parse(g));
                           }
                       }
                     },

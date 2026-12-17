@@ -197,8 +197,19 @@ class _Bubble extends StatelessWidget {
     final time = '${m.at.hour.toString().padLeft(2, '0')}:${m.at.minute.toString().padLeft(2, '0')}';
     final body = m.isEmoji
         ? Text(m.burst > 1 ? '${m.emoji} ×${m.burst}' : m.emoji, style: TextStyle(fontSize: m.burst > 1 ? 30 : 36))
-        : m.code == null || mine
+        : m.code == null
             ? Text(m.text, style: text.bodyLarge?.copyWith(color: mine ? cs.onPrimary : cs.onSurface))
+            : mine
+            ? Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(m.text, style: text.bodyLarge?.copyWith(color: cs.onPrimary)),
+                const SizedBox(height: 4),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.attach_file, size: 14, color: cs.onPrimary.withValues(alpha: 0.8)),
+                  Flexible(
+                    child: Text('루틴 첨부됨 · 친구 화면엔 불러오기 버튼', style: text.labelSmall?.copyWith(color: cs.onPrimary.withValues(alpha: 0.8))),
+                  ),
+                ]),
+              ])
             : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(m.text, style: text.bodyLarge?.copyWith(color: cs.onSurface)),
                 const SizedBox(height: 6),

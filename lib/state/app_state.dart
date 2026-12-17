@@ -669,6 +669,10 @@ class AppState extends ChangeNotifier {
     _registerCustomMoves();
     _backfillMachineUses();
     _cleanSupersets();
+    // 이미 만들어 둔 루틴도: 가슴 날의 풀오버처럼 두 부위 운동은 그 날 부위로.
+    for (final p in _data.plans) {
+      if (!p.isFinished && !p.isRest) SessionGenerator.assignAltGroups(p.exercises, p.focus);
+    }
     // 중복 정리를 먼저 해야, 정리된 걸 '내가 고친 것'으로 잡아 친구에게 수정 알림이 가지 않는다.
     _dedupeEquipment();
     _snapshotEntities();
