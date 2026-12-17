@@ -1,3 +1,4 @@
+import 'package:fit_routine/data/body_model.dart';
 import 'package:fit_routine/data/catalog.dart';
 import 'package:fit_routine/engine/muscle_stats.dart';
 import 'package:fit_routine/engine/recovery.dart';
@@ -60,5 +61,18 @@ void main() {
     final u = UserProfile(id: 'u', name: 'a')..age = 30;
     final end = DateTime(2026, 12, 1, 20);
     expect(pendingRecoveryCheck([_chest(end)], u, now: end.add(const Duration(days: 6))), isNull);
+  });
+
+  test('유산소(마운틴 클라이머 머신)는 광배·어깨를 지치게 하지 않고, 보조근은 60%부터', () {
+    final now = DateTime(2026, 12, 15, 21);
+    PlannedExercise pe(String id) => PlannedExercise(exerciseId: id, equipmentType: EquipmentType.bodyweight, restSeconds: 0,
+        sets: [SetEntry(targetReps: 10, targetWeight: 0, completed: true)]);
+    final p = DayPlan(id: 'a', userId: 'u', date: DateTime(2026, 12, 15), kind: DayKind.workout, focus: const [MuscleGroup.abs],
+        finishedAt: now, exercises: [pe('versa'), pe('plank')]);
+    final rs = {for (final r in MuscleRecovery.compute([p], now: now)) r.muscle: r.percent};
+    expect(rs[Muscle.lats], 100);
+    expect(rs[Muscle.deltSide], 100);
+    expect(rs[Muscle.deltFront], greaterThanOrEqualTo(60)); // 플랭크 보조
+    expect(rs[Muscle.absUpper], lessThan(10)); // 플랭크 주동근은 방금 운동
   });
 }

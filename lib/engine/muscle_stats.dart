@@ -222,7 +222,7 @@ class MuscleRecovery {
     return '${d.inDays}일 전 운동 완료${lastPrimary ? '' : ' (보조)'}';
   }
 
-  /// 최근 [days]일의 완료 세션으로 계산. 보조근은 회복에 절반만 필요하다고 본다.
+  /// 최근 [days]일의 완료 세션으로 계산. 보조근은 60%부터, 회복에 절반만 필요하다고 본다.
   static List<MuscleRecovery> compute(List<DayPlan> plans, {DateTime? now, int days = 30, UserProfile? user}) {
     final t = now ?? DateTime.now();
     final since = t.subtract(Duration(days: days));
@@ -235,7 +235,13 @@ class MuscleRecovery {
         if (pe.warmup || !pe.sets.any((s) => s.completed)) continue;
         final ex = exerciseById(pe.exerciseId);
         if (ex == null) continue;
-        final map = musclesFor(ex);
+        var map = musclesFor(ex);
+        // 유산소는 근육을 지치게 하는 운동이 아니다: 다리 근육만 보조로 조금 쓴 걸로 본다
+        // (마운틴 클라이머 머신 10분에 광배·어깨가 0%가 되던 문제).
+        if (ex.group == MuscleGroup.cardio) {
+          const legs = {Muscle.quads, Muscle.glutes, Muscle.calves, Muscle.hamstrings};
+          map = MuscleMap(primary: const {}, secondary: {...map.primary, ...map.secondary}.where(legs.contains).toSet());
+        }
         for (final m in map.primary) {
           if (lastP[m] == null || at.isAfter(lastP[m]!)) {
             lastP[m] = at;
@@ -260,7 +266,8 @@ class MuscleRecovery {
         primary = true;
       }
       if (ls != null) {
-        final r = t.difference(ls).inMinutes / 60 / (need * 0.5);
+        // 보조로만 쓴 근육은 덜 지친다: 60%에서 시작해 필요한 시간의 절반 동안 100%까지.
+        final r = 0.6 + 0.4 * t.difference(ls).inMinutes / 60 / (need * 0.5);
         if (r < ratio) {
           ratio = r;
           if (lp == null || ls.isAfter(lp)) {
