@@ -6,6 +6,7 @@ import '../services/chat.dart';
 import '../services/cloud_sync.dart';
 import '../services/partner.dart';
 import '../state/app_state.dart';
+import 'routine_share_ui.dart';
 import 'package:provider/provider.dart';
 
 /// 파트너와의 채팅. 후보 멘트 고르기, 이모티콘 폭탄, 직접 입력.
@@ -196,7 +197,17 @@ class _Bubble extends StatelessWidget {
     final time = '${m.at.hour.toString().padLeft(2, '0')}:${m.at.minute.toString().padLeft(2, '0')}';
     final body = m.isEmoji
         ? Text(m.burst > 1 ? '${m.emoji} ×${m.burst}' : m.emoji, style: TextStyle(fontSize: m.burst > 1 ? 30 : 36))
-        : Text(m.text, style: text.bodyLarge?.copyWith(color: mine ? cs.onPrimary : cs.onSurface));
+        : m.code == null || mine
+            ? Text(m.text, style: text.bodyLarge?.copyWith(color: mine ? cs.onPrimary : cs.onSurface))
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(m.text, style: text.bodyLarge?.copyWith(color: cs.onSurface)),
+                const SizedBox(height: 6),
+                FilledButton.tonalIcon(
+                  icon: const Icon(Icons.download, size: 18),
+                  label: const Text('내 루틴으로 불러오기'),
+                  onPressed: () => importCode(context, m.code!),
+                ),
+              ]);
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Column(

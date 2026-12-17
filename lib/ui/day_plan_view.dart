@@ -2,9 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../engine/training_style.dart';
 import '../services/cloud_sync.dart';
@@ -36,42 +34,11 @@ import 'widgets/workout_card.dart';
 import 'widgets/workout_photo_sheet.dart';
 import '../services/workout_photo.dart';
 import 'widgets/app_sheet.dart';
+import 'routine_share_ui.dart';
 import 'widgets/plan_overview.dart';
 
-/// 공유 코드 붙여넣기 → 해당 날짜로 가져오기. 오늘/달력 화면에서 공용.
-Future<void> importRoutineDialog(BuildContext context, DateTime date) async {
-  final state = context.read<AppState>();
-  final c = TextEditingController();
-  final clip = await Clipboard.getData('text/plain');
-  if (clip?.text != null && clip!.text!.contains('FR1:')) c.text = clip.text!;
-  if (!context.mounted) return;
-  final code = await showDialog<String>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('루틴 불러오기'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text('친구가 보낸 공유 코드(FR1:…)를 붙여넣으세요. 운동·세트·횟수는 그대로, 무게는 내 기준으로 바뀝니다.'),
-          const SizedBox(height: 10),
-          TextField(controller: c, maxLines: 4, autofocus: true, decoration: const InputDecoration(hintText: 'FR1:…')),
-        ],
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('취소')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('가져오기')),
-      ],
-    ),
-  );
-  if (code == null || code.trim().isEmpty || !context.mounted) return;
-  final plan = await state.importRoutine(code, date);
-  if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    content: Text(plan == null
-        ? '코드를 읽지 못했어요. 전체를 그대로 붙여넣었는지 확인하세요.'
-        : '${date.month}/${date.day}에 "${plan.title}" ${plan.exercises.length}개 운동을 넣었어요.'),
-  ));
-}
+/// 친구 루틴 불러오기(받은 루틴·친구 루틴·코드). 오늘/달력 화면에서 공용.
+Future<void> importRoutineDialog(BuildContext context, DateTime date) => importRoutineSheet(context, date);
 
 /// 그날의 부위를 바꾼다: 분할 템플릿의 다른 날을 고르거나 부위를 직접 선택.
 /// "이후 날짜도 이어서 재배치"를 켜면 분할 순서가 그날부터 다시 이어진다.
@@ -153,20 +120,7 @@ Future<void> changeDayFocusDialog(BuildContext context, DayPlan plan) async {
   }
 }
 
-Future<void> shareRoutine(BuildContext context, DayPlan plan) async {
-  final state = context.read<AppState>();
-  final code = state.shareCode(plan);
-  final text = '[FitRoutine] ${plan.displayTitle} · ${plan.exercises.length}개 운동\n'
-      '앱에서 "루틴 불러오기"에 아래 코드를 붙여넣으세요.\n$code';
-  await Clipboard.setData(ClipboardData(text: text));
-  try {
-    await SharePlus.instance.share(ShareParams(text: text, subject: 'FitRoutine 루틴 공유'));
-  } catch (_) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('공유 코드를 클립보드에 복사했어요.')));
-    }
-  }
-}
+Future<void> shareRoutine(BuildContext context, DayPlan plan) => shareRoutineSheet(context, plan);
 
 /// 하루 계획 상세. 오늘 화면과 달력 상세에서 공용으로 쓴다.
 /// 세트 체크, 횟수/무게 수정, 세트 추가, 운동 교체/삭제, 완료 처리.

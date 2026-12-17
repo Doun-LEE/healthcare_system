@@ -8,6 +8,7 @@ import '../services/cloud_sync.dart';
 import '../services/partner.dart';
 import '../state/app_state.dart';
 import 'chat_screen.dart';
+import 'routine_share_ui.dart';
 import 'widgets/level_card.dart';
 import 'widgets/rank_badge.dart';
 
@@ -212,7 +213,7 @@ class _PartnerProfileScreenState extends State<PartnerProfileScreen> {
               ),
               const SizedBox(height: 12),
               Text('운동 달력', style: text.titleMedium),
-              _PartnerCalendar(plans: [...finished, ...upcoming]),
+              _PartnerCalendar(plans: [...finished, ...upcoming], fromName: widget.isMe ? null : widget.partner.display),
             ],
           );
         },
@@ -241,8 +242,11 @@ class _Stat extends StatelessWidget {
 
 /// 친구 루틴 달력: 내 달력처럼 한 달을 칸으로 보여 주고, 날짜를 누르면 아래에 그날 운동.
 class _PartnerCalendar extends StatefulWidget {
-  const _PartnerCalendar({required this.plans});
+  const _PartnerCalendar({required this.plans, this.fromName});
   final List<PartnerPlan> plans;
+
+  /// 친구 이름. 있으면 루틴마다 '내 루틴으로 불러오기' 버튼이 붙는다(내 카드면 null).
+  final String? fromName;
 
   @override
   State<_PartnerCalendar> createState() => _PartnerCalendarState();
@@ -353,14 +357,15 @@ class _PartnerCalendarState extends State<_PartnerCalendar> {
                 padding: const EdgeInsets.all(12),
                 child: Text('${_selected!.month}/${_selected!.day} 운동 없음', style: text.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
               )
-            : _PlanTile(key: ValueKey(_k(sel.date)), plan: sel, expanded: true),
+            : _PlanTile(key: ValueKey(_k(sel.date)), plan: sel, expanded: true, fromName: widget.fromName),
     ]);
   }
 }
 
 class _PlanTile extends StatelessWidget {
-  const _PlanTile({super.key, required this.plan, this.expanded = false});
+  const _PlanTile({super.key, required this.plan, this.expanded = false, this.fromName});
   final PartnerPlan plan;
+  final String? fromName;
   final bool expanded;
 
   @override
@@ -397,6 +402,15 @@ class _PlanTile extends StatelessWidget {
                   child: Text(_setsText(e), textAlign: TextAlign.right, style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                 ),
               ]),
+            ),
+          if (fromName != null && plan.exercises.isNotEmpty)
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.tonalIcon(
+                icon: const Icon(Icons.download, size: 18),
+                label: const Text('내 루틴으로 불러오기'),
+                onPressed: () => importPartnerPlanUi(context, plan, fromName!),
+              ),
             ),
         ],
       ),

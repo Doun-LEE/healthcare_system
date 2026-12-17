@@ -13,7 +13,11 @@ class ChatMessage {
     this.text = '',
     this.emoji = '',
     this.burst = 0,
+    this.code,
   });
+
+  /// 친구에게 보낸 루틴(공유 코드 FR1:…). 있으면 말풍선에 '불러오기' 버튼이 붙는다.
+  final String? code;
 
   final String id;
   final String fromUid;
@@ -35,6 +39,7 @@ class ChatMessage {
         text: (j['text'] as String?) ?? '',
         emoji: (j['emoji'] as String?) ?? '',
         burst: (j['burst'] as num?)?.toInt() ?? 0,
+        code: j['code'] as String?,
       );
 
   static DateTime _ts(dynamic v) {

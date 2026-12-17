@@ -9,6 +9,7 @@ import 'dart:convert';
 
 import '../data/catalog.dart';
 import '../models/models.dart';
+import 'partner.dart';
 
 const _prefix = 'FR1:';
 
@@ -72,6 +73,26 @@ String encodeRoutine(DayPlan plan, {String? from, SharedVenue? venue, DateTime? 
           'r': pe.sets.isEmpty ? 10 : pe.topSet.targetReps,
           'q': pe.equipmentType.name,
         },
+    ],
+  };
+  return _prefix + base64UrlEncode(utf8.encode(jsonEncode(j)));
+}
+
+/// 친구 프로필에서 본 루틴(기록/예정)을 공유 코드로. 세트 수와 가장 무거운 세트의 횟수를 쓴다.
+String encodePartnerPlan(PartnerPlan p, {String? from}) {
+  final j = {
+    't': p.title,
+    'f': p.focus.map((g) => g.name).toList(),
+    'u': from,
+    'e': [
+      for (final e in p.exercises)
+        if (e.sets.isNotEmpty && exerciseById(e.exerciseId) != null)
+          {
+            'i': e.exerciseId,
+            's': e.sets.length,
+            'r': (e.sets.toList()..sort((a, b) => b.weight.compareTo(a.weight))).first.reps.clamp(1, 9999),
+            if (e.equipment != null) 'q': e.equipment,
+          },
     ],
   };
   return _prefix + base64UrlEncode(utf8.encode(jsonEncode(j)));

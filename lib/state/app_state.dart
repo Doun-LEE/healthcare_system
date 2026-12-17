@@ -5437,6 +5437,42 @@ class AppState extends ChangeNotifier {
 
   String shareCode(DayPlan plan) => encodeRoutine(plan, from: currentUser?.name);
 
+  /// 친구에게 루틴을 채팅으로 바로 보낸다. 받은 쪽은 말풍선이나 '받은 루틴'에서 바로 불러온다.
+  Future<void> shareRoutineTo(PartnerLink friend, DayPlan plan) async {
+    if (!cloudSignedIn) throw StateError('계정에 로그인해야 보낼 수 있어요.');
+    final me = CloudSync.instance.user!.uid;
+    final n = plan.exercises.where((e) => !e.personal).length;
+    await CloudSync.instance.sendChat(
+      chatPairId(me, friend.uid),
+      text: '📋 루틴 공유: ${plan.displayTitle} · $n개 운동',
+      code: shareCode(plan),
+      fromName: currentUser?.name,
+    );
+  }
+
+  /// 친구 프로필에서 본 루틴(기록/예정)을 내 날짜로 가져온다.
+  Future<DayPlan?> importPartnerPlan(PartnerPlan p, String fromName, DateTime date) =>
+      importRoutine(encodePartnerPlan(p, from: fromName), date);
+
+  /// 친구들이 채팅으로 보내준 루틴(최신순). 친구마다 최근 메시지만 훑는다.
+  Future<List<(PartnerLink, ChatMessage, SharedRoutine)>> receivedRoutines() async {
+    if (!cloudSignedIn) return const [];
+    final me = CloudSync.instance.user!.uid;
+    final out = <(PartnerLink, ChatMessage, SharedRoutine)>[];
+    await Future.wait([
+      for (final f in partners.where((p) => !p.pending))
+        CloudSync.instance.recentRoutineMessages(chatPairId(me, f.uid)).then((ms) {
+          for (final m in ms) {
+            if (m.fromUid == me) continue;
+            final r = decodeRoutine(m.code!);
+            if (r != null) out.add((f, m, r));
+          }
+        }).catchError((_) {}),
+    ]);
+    out.sort((a, b) => b.$2.at.compareTo(a.$2.at));
+    return out;
+  }
+
   /// 공유 코드를 특정 날짜의 계획으로 가져온다. 운동·세트·횟수는 그대로,
   /// 무게는 내 이력/신체 스펙으로 다시 계산하고, 기구는 내 헬스장에 맞춘다.
   /// 코드가 잘못됐거나 그날이 이미 완료됐으면 null.

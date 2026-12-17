@@ -57,7 +57,7 @@ class TodayScreen extends StatelessWidget {
               if (plan == null || !plan.isFinished)
                 PopupMenuItem(value: 'partner', child: Text(plan?.partnerName != null ? '파트너와 운동 (${plan!.partnerName})' : '파트너와 운동')),
               if (plan == null || !plan.isFinished) const PopupMenuItem(value: 'copy', child: Text('지난 내 루틴 그대로 가져오기')),
-              const PopupMenuItem(value: 'import', child: Text('친구 루틴 불러오기 (공유 코드)')),
+              const PopupMenuItem(value: 'import', child: Text('친구 루틴 불러오기')),
               if (plan != null && !plan.isFinished) const PopupMenuItem(value: 'regen', child: Text('오늘 루틴 다시 생성')),
               const PopupMenuItem(value: 'calendar', child: Text('달력 전체 보기')),
             ],

@@ -351,7 +351,7 @@ class CloudSync {
       .snapshots()
       .map((s) => [for (final d in s.docs) ChatMessage.fromJson(d.id, d.data())]);
 
-  Future<void> sendChat(String pairId, {String text = '', String emoji = '', int burst = 0, String? fromName}) async {
+  Future<void> sendChat(String pairId, {String text = '', String emoji = '', int burst = 0, String? fromName, String? code}) async {
     final u = user;
     if (u == null) throw StateError('로그인이 필요해요.');
     await _db.collection('chats/$pairId/messages').add({
@@ -360,8 +360,23 @@ class CloudSync {
       'text': text,
       'emoji': emoji,
       'burst': burst,
+      'code': ?code,
       'at': FieldValue.serverTimestamp(),
     });
+  }
+
+  /// 이 채팅방에서 최근에 오간 루틴 공유 메시지(최신순).
+  Future<List<ChatMessage>> recentRoutineMessages(String pairId, {int scan = 80}) async {
+    final snap = await _db
+        .collection('chats/$pairId/messages')
+        .orderBy('at', descending: true)
+        .limit(scan)
+        .get()
+        .timeout(const Duration(seconds: 12));
+    return [
+      for (final d in snap.docs)
+        if (d.data()['code'] is String) ChatMessage.fromJson(d.id, d.data()),
+    ];
   }
 
   // ───────── 공식 헬스장(관리자 인증) ─────────
