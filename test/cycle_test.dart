@@ -40,7 +40,7 @@ void main() {
     expect(titles.where((t) => t!.startsWith('가슴')).length, lessThanOrEqualTo(1));
   });
 
-  test('회복된 분할 날이 여럿이면 먼저 풀린 근육의 날부터', () {
+  test('순서상 다음 날이 회복됐으면 순서대로(오래 쉰 부위는 덧붙인다)', () {
     final u = UserProfile(id: 'u', name: 'x', splitDays: 4, includeCardio: false, warmupMode: 'off');
     final history = [
       _h(DateTime(2026, 10, 15), '하체', [MuscleGroup.legs]),
@@ -52,8 +52,22 @@ void main() {
       profile: u, from: DateTime(2026, 10, 27), to: DateTime(2026, 10, 27), restDays: const {},
       available: _gym, progress: {}, history: history, newId: _id,
     )).build();
-    // 순서상 다음은 등이지만, 하체가 열흘 넘게 먼저 풀려 있으니 하체.
-    expect(plans.first.title, '하체');
+    // 순서상 다음은 등(회복됨) → 등 그대로. 열흘 넘게 쉰 하체는 덧붙는다.
+    expect(plans.first.title, '등·이두 + 하체');
+  });
+
+  test('3분할: 가슴 다음은 등(하체가 하루 더 먼저 풀려도 앞당기지 않는다)', () {
+    final u = UserProfile(id: 'u', name: 'x', splitDays: 3, includeCardio: false, warmupMode: 'off');
+    final history = [
+      _h(DateTime(2026, 12, 12), '하체', [MuscleGroup.legs, MuscleGroup.abs]),
+      _h(DateTime(2026, 12, 16), '당기기 (등·이두)', [MuscleGroup.back, MuscleGroup.arms, MuscleGroup.abs]),
+      _h(DateTime(2026, 12, 17), '밀기 (가슴·어깨·삼두)', [MuscleGroup.chest, MuscleGroup.shoulder, MuscleGroup.arms]),
+    ];
+    final plans = Planner(PlannerInput(
+      profile: u, from: DateTime(2026, 12, 20), to: DateTime(2026, 12, 20), restDays: const {},
+      available: _gym, progress: {}, history: history, newId: _id,
+    )).build();
+    expect(plans.first.title, startsWith('당기기'));
   });
 
     test('titles with an added part or a partner suffix still map to the split day', () {

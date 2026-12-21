@@ -61,6 +61,20 @@ void main() {
     expect(DayPlan.fromJson(p.toJson()).ordered, isTrue);
   });
 
+  test('워밍업으로 바꾸기: 본 운동이 워밍업 구역으로 가고 가볍게 처방된다', () async {
+    final s = await _state();
+    final p = s.planOn(s.today)!;
+    final m = p.exercises.where((e) => !e.warmup && e.sets.any((x) => x.targetWeight > 0)).first;
+    final heavy = m.topSet.targetWeight;
+    await s.makeWarmup(p, m);
+    final w = p.exercises.firstWhere((e) => e.exerciseId == m.exerciseId);
+    expect(w.warmup, isTrue);
+    expect(w.topSet.targetWeight, lessThan(heavy));
+    final i = p.exercises.indexOf(w);
+    expect(p.exercises.skip(i + 1).any((e) => e.warmup), isFalse, reason: '워밍업 구역 맨 뒤');
+    expect(p.exercises.take(i).every((e) => e.warmup), isTrue, reason: '본 운동보다 앞');
+  });
+
   test('워밍업 끄기: 워밍업 운동이 본 운동으로 바뀐다(본 운동 무게로 다시 처방)', () async {
     final s = await _state();
     final p = s.planOn(s.today)!;

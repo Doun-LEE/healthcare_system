@@ -261,7 +261,10 @@ class Planner {
       // 분할 순서와 하루 넘게 차이 날 때만 앞당겨서, 평소엔 순서가 흔들리지 않게.
       var chosen = cycleIdx;
       DateTime? chosenReady;
-      for (var k = 0; k < cycle.length; k++) {
+      // 순서대로 올 날이 이미 회복됐으면 그대로(다른 부위가 더 오래 쉬었다고 앞당기지 않는다:
+      // 가슴 → 등 → 하체 순서에서 등이 회복됐는데 하체가 먼저 오는 일이 없게).
+      final inOrderReady = _recovered(cycle[cycleIdx].groups, lastTrained, date);
+      for (var k = inOrderReady ? cycle.length : 0; k < cycle.length; k++) {
         final idx = (cycleIdx + k) % cycle.length;
         if (!_recovered(cycle[idx].groups, lastTrained, date)) continue;
         final ready = _readyAt(cycle[idx].groups, lastTrained);

@@ -873,6 +873,46 @@ class AppState extends ChangeNotifier {
   }
 
   /// 워밍업 끄기: 워밍업으로 잡힌 운동을 본 운동으로 바꾼다. 아직 안 했으면 본 운동 무게·세트로 다시 처방.
+  /// 본 운동 → 워밍업(가볍게 2세트, 워밍업 구역 맨 뒤로). 이미 한 세트가 있으면 바꾸지 않는다.
+  Future<void> makeWarmup(DayPlan plan, PlannedExercise pe) async {
+    final u = currentUser;
+    final ex = exerciseById(pe.exerciseId);
+    final i = plan.exercises.indexOf(pe);
+    if (u == null || ex == null || i < 0 || pe.warmup || pe.anyCompleted || plan.isFinished) return;
+    final gen = SessionGenerator(SessionRequest(
+      groups: [ex.group],
+      available: {...availableFor(plan), pe.equipmentType},
+      progress: progress,
+      profile: u,
+      minutesBudget: 120,
+      equipmentMax: maxForPlan(plan),
+      equipmentStep: stepForPlan(plan),
+      machines: machinesForPlan(plan),
+    ));
+    final w = gen.planWarmup(ex);
+    final warm = PlannedExercise(
+      exerciseId: pe.exerciseId,
+      equipmentType: pe.equipmentType,
+      restSeconds: w.restSeconds,
+      sets: w.sets,
+      note: '본 운동에서 워밍업으로',
+      warmup: true,
+      personal: pe.personal,
+      groupOverride: pe.groupOverride,
+      oneSide: pe.oneSide,
+      machine: pe.machine,
+    )..grip = pe.grip;
+    // 슈퍼세트 짝이 있었으면 풀린다(본 운동과 워밍업은 묶지 않는다).
+    plan.exercises.removeAt(i);
+    final at = plan.exercises.lastIndexWhere((e) => e.warmup) + 1;
+    plan.exercises.insert(at, warm);
+    _cleanSupersets();
+    _markCustom(plan);
+    plan.estimatedMinutes = SessionGenerator.estimateMinutes(plan.exercises);
+    await _save();
+    await resyncPartnerDay(plan);
+  }
+
   Future<void> makeMain(DayPlan plan, PlannedExercise pe) async {
     final u = currentUser;
     final ex = exerciseById(pe.exerciseId);

@@ -1246,6 +1246,8 @@ class _ExerciseCard extends StatelessWidget {
                           await state.removeDropSets(plan, pe);
                         case 'makeMain':
                           await state.makeMain(plan, pe);
+                        case 'makeWarmup':
+                          await state.makeWarmup(plan, pe);
                         case 'ssLink':
                           await state.linkSuperset(plan, pe);
                         case 'ssUnlink':
@@ -1301,6 +1303,8 @@ class _ExerciseCard extends StatelessWidget {
                         const PopupMenuItem(value: 'dropRemove', child: Text('드랍세트 빼기')),
                       if (pe.warmup && editable && !plan.isFinished && !isCardio && !stretchIds.contains(pe.exerciseId))
                         const PopupMenuItem(value: 'makeMain', child: Text('워밍업 끄기 (본 운동으로)')),
+                      if (!pe.warmup && editable && !plan.isFinished && !isCardio && !pe.anyCompleted)
+                        const PopupMenuItem(value: 'makeWarmup', child: Text('워밍업으로 바꾸기')),
                       if (canLink)
                         PopupMenuItem(value: 'ssLink', child: Text('🔗 다음 운동과 슈퍼세트로 묶기 (${exerciseById(ssNext.exerciseId)?.name ?? ''})')),
                       if (inSs && editable && !plan.isFinished) const PopupMenuItem(value: 'ssUnlink', child: Text('슈퍼세트에서 빼기')),
