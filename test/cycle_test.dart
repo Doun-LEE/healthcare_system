@@ -106,4 +106,18 @@ void main() {
     expect(find('덤벨 스티프'), contains('db_stiff_deadlift'));
     expect(find('바벨스티프'), contains('bb_stiff_deadlift'));
   });
+
+  test('어깨 나눠 하기: 가슴 날(어깨 포함) 다음 날도 등 차례면 등', () {
+    final u = UserProfile(id: 'u', name: 'x', splitDays: 3, includeCardio: false, warmupMode: 'off', shoulderSplit: true);
+    final history = [
+      _h(DateTime(2026, 12, 14), '당기기 (등·이두)', [MuscleGroup.back, MuscleGroup.arms, MuscleGroup.abs]),
+      _h(DateTime(2026, 12, 16), '하체', [MuscleGroup.legs, MuscleGroup.abs]),
+      _h(DateTime(2026, 12, 20), '밀기 (가슴·어깨·삼두)', [MuscleGroup.chest, MuscleGroup.shoulder, MuscleGroup.arms]),
+    ];
+    final plans = Planner(PlannerInput(
+      profile: u, from: DateTime(2026, 12, 21), to: DateTime(2026, 12, 21), restDays: const {},
+      available: _gym, progress: {}, history: history, newId: _id,
+    )).build();
+    expect(plans.first.title, startsWith('당기기'));
+  });
 }

@@ -355,6 +355,10 @@ class Planner {
     return streak;
   }
 
+  /// 보조로 따라붙는 부위: 팔, 그리고 주인공이 아닌 어깨('어깨 나눠 하기'의 등 날 후면 어깨,
+  /// 밀기 날 어깨). 가슴 날에 어깨를 했다고 다음 날 등 날이 밀리면 안 된다.
+  static bool _helper(MuscleGroup g, int i) => i > 0 && (g == MuscleGroup.arms || g == MuscleGroup.shoulder);
+
   /// 그날의 주요 부위가 모두 회복됐는가.
   ///
   /// 복근·유산소는 매일 해도 되고, 팔은 밀기/당기기 날에 보조로 따라붙으므로
@@ -365,7 +369,7 @@ class Planner {
     for (var i = 0; i < groups.length; i++) {
       final g = groups[i];
       if (g == MuscleGroup.abs || g == MuscleGroup.cardio) continue;
-      if (g == MuscleGroup.arms && i > 0) continue;
+      if (_helper(g, i)) continue;
       final l = last[g];
       if (l == null) continue;
       final hours = date.difference(l).inMinutes / 60;
@@ -380,7 +384,7 @@ class Planner {
     for (var i = 0; i < groups.length; i++) {
       final g = groups[i];
       if (g == MuscleGroup.abs || g == MuscleGroup.cardio) continue;
-      if (g == MuscleGroup.arms && i > 0) continue;
+      if (_helper(g, i)) continue;
       final l = last[g];
       if (l == null) continue;
       final r = l.add(Duration(minutes: (recoveryHoursFor(g, input.profile) * 60).round()));
