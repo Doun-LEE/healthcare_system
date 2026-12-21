@@ -311,13 +311,11 @@ class SessionGenerator {
               if (ex.canDoWith(req.available) && !sameFamily(ex) && !excludedByInjury(ex, req.injuries)) id,
         ]..shuffle(rnd),
     ];
-    var round = 0;
-    while (perGroup.length < perGroupCap && pools.any((q) => q.length > round)) {
-      for (final q in pools) {
-        if (perGroup.length >= perGroupCap) break;
-        if (q.length > round && !perGroup.contains(q[round])) perGroup.add(q[round]);
-      }
-      round++;
+    // 부위마다 1개씩만(어깨·팔에 고른 워밍업이 없다고 등 워밍업으로 그 자리를 채우지 않는다).
+    for (final q in pools) {
+      if (perGroup.length >= perGroupCap) break;
+      final id = q.where((id) => !perGroup.contains(id)).firstOrNull;
+      if (id != null) perGroup.add(id);
     }
     if (p.warmupMode == 'custom' && (p.warmupIds.isNotEmpty || perGroup.isNotEmpty)) {
       for (final id in [...p.warmupIds, ...perGroup]) {

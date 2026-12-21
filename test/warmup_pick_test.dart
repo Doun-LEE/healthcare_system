@@ -73,4 +73,29 @@ void main() {
     SessionGenerator.assignAltGroups([c], [MuscleGroup.chest]);
     expect(c.effectiveGroup, MuscleGroup.back);
   });
+
+  test('등·어깨·팔 날(130분+): 등 워밍업만 골라 뒀으면 워밍업은 등 1개(빈 부위 자리를 등으로 채우지 않는다)', () {
+    final profile = UserProfile(
+      id: 'u',
+      name: 't',
+      level: TrainingLevel.intermediate,
+      warmupMode: 'custom',
+      sessionMinutes: 150,
+      warmupByGroupIds: {
+        'back': ['db_pullover', 'pullup', 'straight_arm_pulldown'],
+      },
+    );
+    for (var seed = 0; seed < 10; seed++) {
+      final out = SessionGenerator(SessionRequest(
+        groups: [MuscleGroup.back, MuscleGroup.shoulder, MuscleGroup.arms],
+        available: {EquipmentType.barbell, EquipmentType.dumbbell, EquipmentType.pullUpBar, EquipmentType.cableMachine, EquipmentType.flatBench, EquipmentType.latPulldown},
+        progress: const {},
+        profile: profile,
+        minutesBudget: 150,
+        seed: seed,
+      )).generate();
+      final warm = out.where((e) => e.warmup && !stretchIds.contains(e.exerciseId)).map((e) => e.exerciseId).toList();
+      expect(warm.length, lessThanOrEqualTo(1), reason: 'seed $seed: $warm');
+    }
+  });
 }
