@@ -43,6 +43,7 @@ class SessionRequest {
     this.boost = const {},
     this.yesterdayGroups = const {},
     this.machines = const {},
+    this.machineLastUsed = const {},
     this.lastDone = const {},
     this.prefOverride,
     this.tooHeavyIds = const {},
@@ -54,6 +55,9 @@ class SessionRequest {
   /// 기구 종류 → 그 헬스장에 있는 실제 기구 이름들(같은 종류가 여러 대면 2개 이상).
   /// 운동마다 지난번에 쓴 기구를 고르고, 그 기구에서의 무게를 쓴다.
   final Map<EquipmentType, List<String>> machines;
+
+  /// 기구 이름 → 마지막으로 쓴 날(어느 운동이든). 같은 종류가 여러 대면 가장 오래 안 쓴 기구로 돌아가며 넣는다.
+  final Map<String, DateTime> machineLastUsed;
 
   /// 운동 id → 마지막으로 한 날(파트너 운동: 함께 하는 사람들 기록 포함). '오래 안 한 운동' 점수에 쓴다.
   final Map<String, DateTime> lastDone;
@@ -675,13 +679,31 @@ class SessionGenerator {
   /// 특정 운동 하나를 현재 프로필·기록 기준으로 처방(세트·횟수·무게). 추가/교체에 쓴다.
   PlannedExercise planExercise(Exercise ex) => _plan(ex);
 
+  /// 가장 오래 안 쓴 기구(한 번도 안 쓴 기구가 먼저, 같으면 목록 순서).
+  String _leastRecent(List<String> ms) {
+    var best = ms.first;
+    DateTime? bestAt = req.machineLastUsed[best];
+    for (final m in ms.skip(1)) {
+      final at = req.machineLastUsed[m];
+      if (bestAt == null) break;
+      if (at == null || at.isBefore(bestAt)) {
+        best = m;
+        bestAt = at;
+      }
+    }
+    return best;
+  }
+
   PlannedExercise _plan(Exercise ex) {
     final level = req.profile.level;
     final prog = req.progress[ex.id];
     var equipment = ex.pickEquipment(req.available);
     // 주로 쓰는 기구가 다른 종류(예: 원암 랫풀다운을 엠토쳐 와이드 풀다운에서)면 그 종류로.
     // 직접 고른 기구가 1순위, 없으면 기록상 가장 많이 쓴 기구.
-    final fav = req.profile.machinePref[ex.id] ?? prog?.favoriteMachine;
+    // 직접 고른 기구가 1순위, 없으면 기록상 가장 많이 쓴 기구(기구 종류를 정할 때).
+    // 같은 종류 안에서 몇 번 기구를 쓸지는 아래에서: 직접 고른 기구 → 가장 오래 안 쓴 기구.
+    final pref = req.profile.machinePref[ex.id];
+    final fav = pref ?? prog?.favoriteMachine;
     if (fav != null && !(req.machines[equipment]?.contains(fav) ?? false)) {
       for (final t in ex.equipment) {
         if (req.available.contains(t) && (req.machines[t]?.contains(fav) ?? false)) {
@@ -716,7 +738,11 @@ class SessionGenerator {
         ? null
         : ex.machineName != null && ms.contains(ex.machineName)
             ? ex.machineName
-            : fav != null && ms.contains(fav)
+            : pref != null && ms.contains(pref)
+                ? pref
+                : ms.length > 1 && req.machineLastUsed.isNotEmpty
+                ? _leastRecent(ms)
+                : fav != null && ms.contains(fav)
                 ? fav
                 : (prog?.lastMachine != null && ms.contains(prog!.lastMachine) ? prog.lastMachine : ms.first);
     final machineWeight = machine == null ? null : prog?.machineWeights[equipment.weightKey(machine)];

@@ -41,10 +41,14 @@ class PlannerInput {
     this.dayGym = const {},
     this.dayPinned = const {},
     this.machines = const {},
+    this.machineLastUsed = const {},
   });
 
   /// 기구 종류 → 실제 기구 이름들(같은 종류가 여러 대일 때 기구별 무게용).
   final Map<EquipmentType, List<String>> machines;
+
+  /// 기구 이름 → 마지막으로 쓴 날. 같은 종류가 여러 대면 오래 안 쓴 기구로 돌아가며.
+  final Map<String, DateTime> machineLastUsed;
 
   final UserProfile profile;
   final DateTime from;
@@ -296,6 +300,7 @@ class Planner {
         equipmentMax: input.equipmentMax,
         equipmentStep: input.equipmentStep,
         machines: input.machines,
+        machineLastUsed: input.machineLastUsed,
         seed: date.millisecondsSinceEpoch ~/ 86400000,
         recovery: recoveryAt(date),
         boost: boost,

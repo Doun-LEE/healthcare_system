@@ -142,6 +142,20 @@ class AppState extends ChangeNotifier {
   Map<EquipmentType, List<String>> machinesForPlan(DayPlan? p) =>
       p != null && p.atOtherGym ? machinesForList(p.venueEquipment) : machinesForGym(p == null ? activeGym : gymOf(p));
 
+  /// 기구 이름 → 마지막으로 쓴 날(세트를 하나라도 한 날). 같은 종류 기구를 돌아가며 쓰게.
+  Map<String, DateTime> get machineLastUsed {
+    final out = <String, DateTime>{};
+    for (final p in myPlans) {
+      for (final e in p.exercises) {
+        final m = e.machine;
+        if (m == null || e.warmup || !e.anyCompleted) continue;
+        final prev = out[m];
+        if (prev == null || p.date.isAfter(prev)) out[m] = p.date;
+      }
+    }
+    return out;
+  }
+
   /// 그 날 이 운동으로 고를 수 있는 기구 이름들(2개 이상일 때만 고르기 버튼을 보인다).
   List<String> machineChoices(DayPlan plan, PlannedExercise pe) => machinesForPlan(plan)[pe.equipmentType] ?? const [];
 
@@ -888,6 +902,7 @@ class AppState extends ChangeNotifier {
       equipmentMax: maxForPlan(plan),
       equipmentStep: stepForPlan(plan),
       machines: machinesForPlan(plan),
+      machineLastUsed: machineLastUsed,
     ));
     final w = gen.planWarmup(ex);
     final warm = PlannedExercise(
@@ -2419,6 +2434,7 @@ class AppState extends ChangeNotifier {
       equipmentMax: equipmentMax,
       equipmentStep: equipmentStep,
       machines: machinesForGym(activeGym),
+      machineLastUsed: machineLastUsed,
       fixed: fixed,
       dayAvailable: dayAvailable,
       dayGym: dayGym,
@@ -2637,6 +2653,7 @@ class AppState extends ChangeNotifier {
         equipmentMax: maxForPlan(existing),
         equipmentStep: stepForPlan(existing),
         machines: machinesForPlan(existing),
+        machineLastUsed: machineLastUsed,
         seed: d.millisecondsSinceEpoch ~/ 86400000 + groups.length,
         avoidIds: {..._neighborIds(d), ...have},
       )).generate().where((e) => !e.warmup && !have.contains(e.exerciseId)).toList();
@@ -2662,6 +2679,7 @@ class AppState extends ChangeNotifier {
       equipmentMax: maxForPlan(existing),
       equipmentStep: stepForPlan(existing),
       machines: machinesForPlan(existing),
+      machineLastUsed: machineLastUsed,
       seed: d.millisecondsSinceEpoch ~/ 86400000 + groups.length,
       pinned: [for (final e in existing?.exercises ?? const <PlannedExercise>[]) if (e.pinned) e],
       avoidIds: _neighborIds(d),
@@ -2863,6 +2881,7 @@ class AppState extends ChangeNotifier {
       equipmentMax: maxForGym(gym ?? activeGym),
       equipmentStep: stepForGym(gym ?? activeGym),
       machines: machinesForGym(gym ?? activeGym),
+      machineLastUsed: machineLastUsed,
       dayAvailable: {if (gym != null) dateKey(d): gym.availableTypes},
       dayGym: {if (gym != null) dateKey(d): gym.id},
       dayPinned: {if (pinned.isNotEmpty) dateKey(d): pinned},
@@ -3144,6 +3163,7 @@ class AppState extends ChangeNotifier {
       equipmentMax: maxForPlan(plan),
       equipmentStep: stepForPlan(plan),
       machines: machinesForPlan(plan),
+      machineLastUsed: machineLastUsed,
     ));
     final w = gen.planWarmup(pick);
     _markCustom(plan);
@@ -3504,6 +3524,7 @@ class AppState extends ChangeNotifier {
       equipmentMax: maxForPlan(plan),
       equipmentStep: stepForPlan(plan),
       machines: machinesForPlan(plan),
+      machineLastUsed: machineLastUsed,
     ));
     // 요청한 운동을 정확히 처방한다(예전엔 생성기가 고른 다른 운동이 들어가는 버그가 있었음).
     // 워밍업 칸이었으면 바꾼 운동도 워밍업(가볍게)으로.
@@ -3576,6 +3597,7 @@ class AppState extends ChangeNotifier {
       equipmentMax: maxForPlan(plan),
       equipmentStep: stepForPlan(plan),
       machines: machinesForPlan(plan),
+      machineLastUsed: machineLastUsed,
     ));
     return gen.planExercise(ex);
   }
@@ -3615,6 +3637,7 @@ class AppState extends ChangeNotifier {
           equipmentMax: maxForPlan(plan),
           equipmentStep: steps,
           machines: machinesForPlan(plan),
+          machineLastUsed: machineLastUsed,
         ));
         final fresh = pe.warmup ? gen.planWarmup(ex) : gen.planExercise(ex);
         if (fresh.sets.isEmpty || fresh.equipmentType != pe.equipmentType) {
@@ -3829,6 +3852,7 @@ class AppState extends ChangeNotifier {
           equipmentMax: maxForPlan(existing),
           equipmentStep: stepForPlan(existing),
           machines: machinesForPlan(existing),
+          machineLastUsed: machineLastUsed,
           seed: dateOnly(date).millisecondsSinceEpoch ~/ 86400000,
         )).generate();
         final have = {for (final e in exercises) e.exerciseId};
@@ -3858,6 +3882,7 @@ class AppState extends ChangeNotifier {
         equipmentMax: maxForPlan(existing),
         equipmentStep: stepForPlan(existing),
         machines: machinesForPlan(existing),
+        machineLastUsed: machineLastUsed,
         seed: dateOnly(date).millisecondsSinceEpoch ~/ 86400000,
         cardioOverride: existing.custom ? existing.focus.contains(MuscleGroup.cardio) : null,
       )).generate();
