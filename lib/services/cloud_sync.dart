@@ -277,6 +277,12 @@ class CloudSync {
     return PartnerProfile.fromJson(d);
   }
 
+  /// 친구 공개 프로필을 실시간으로(친구가 운동 중 세트를 체크하면 바로 바뀐다).
+  Stream<PartnerProfile?> partnerStream(String uid) => _db
+      .doc('users/$uid/public/profile')
+      .snapshots()
+      .map((s) => s.data() == null ? null : PartnerProfile.fromJson(s.data()!));
+
   Future<void> _sendInbox(String toUid, Map<String, dynamic> data, String fromName) async {
     final u = user;
     if (u == null) return;

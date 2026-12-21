@@ -59,7 +59,11 @@ class PartnerProfileScreen extends StatefulWidget {
 }
 
 class _PartnerProfileScreenState extends State<PartnerProfileScreen> {
-  late Future<PartnerProfile?> _future = widget.preloaded != null ? Future.value(widget.preloaded) : CloudSync.instance.fetchPartner(widget.partner.uid);
+  // 친구 화면은 실시간: 친구가 운동 중이면 세트 체크가 바로 보인다.
+  late Stream<PartnerProfile?> _stream = _open();
+
+  Stream<PartnerProfile?> _open() =>
+      widget.preloaded != null ? Stream.value(widget.preloaded) : CloudSync.instance.partnerStream(widget.partner.uid);
 
   @override
   Widget build(BuildContext context) {
@@ -80,14 +84,16 @@ class _PartnerProfileScreenState extends State<PartnerProfileScreen> {
             )
           else ...[
             IconButton(tooltip: '채팅', icon: const Icon(Icons.chat_bubble_outline), onPressed: () => PartnerChatScreen.open(context, widget.partner)),
-            IconButton(tooltip: '새로고침', icon: const Icon(Icons.refresh), onPressed: () => setState(() => _future = CloudSync.instance.fetchPartner(widget.partner.uid))),
+            IconButton(tooltip: '새로고침', icon: const Icon(Icons.refresh), onPressed: () => setState(() => _stream = _open())),
           ],
         ],
       ),
-      body: FutureBuilder<PartnerProfile?>(
-        future: _future,
+      body: StreamBuilder<PartnerProfile?>(
+        stream: _stream,
         builder: (c, snap) {
-          if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+          if (!snap.hasData && !snap.hasError && snap.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
           final pp = snap.data;
           if (pp == null) {
             return Center(
@@ -373,7 +379,10 @@ class _PlanTile extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final d = plan.date;
-    final sub = plan.finished
+    final live = !plan.finished && plan.doneSets > 0;
+    final sub = live
+        ? '운동 중 · ${plan.doneSets}/${plan.totalSets}세트 · 실시간'
+        : plan.finished
         ? '${plan.doneSets}/${plan.totalSets}세트 · ${(plan.completion * 100).round()}%'
             '${plan.volume > 0 ? ' · ${plan.volume >= 1000 ? '${(plan.volume / 1000).toStringAsFixed(1)}t' : '${plan.volume.round()}kg'}' : ''}'
             '${plan.actualMinutes != null ? ' · ${plan.actualMinutes}분' : ''}${plan.rpe != null ? ' · 체감 ${plan.rpe}/10' : ''}'
@@ -385,17 +394,26 @@ class _PlanTile extends StatelessWidget {
           width: 44,
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Text('${d.month}/${d.day}', style: text.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
-            Icon(plan.finished ? Icons.check_circle : Icons.schedule, size: 16, color: plan.finished ? cs.primary : cs.onSurfaceVariant),
+            Icon(plan.finished ? Icons.check_circle : (live ? Icons.fitness_center : Icons.schedule), size: 16, color: plan.finished || live ? cs.primary : cs.onSurfaceVariant),
           ]),
         ),
         title: Text(plan.title.isEmpty ? plan.focus.map((g) => g.label).join('·') : plan.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(sub, style: text.bodySmall),
+        subtitle: Text(sub, style: text.bodySmall?.copyWith(color: live ? cs.primary : null, fontWeight: live ? FontWeight.w600 : null)),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         children: [
           for (final e in plan.exercises)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (live)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6, top: 2),
+                    child: Icon(
+                      e.sets.isNotEmpty && e.sets.every((s) => s.done) ? Icons.check_circle : (e.sets.any((s) => s.done) ? Icons.timelapse : Icons.radio_button_unchecked),
+                      size: 16,
+                      color: e.sets.any((s) => s.done) ? cs.primary : cs.outline,
+                    ),
+                  ),
                 Expanded(flex: 4, child: Text(exerciseById(e.exerciseId)?.name ?? e.exerciseId, style: text.bodyMedium)),
                 Expanded(
                   flex: 6,
@@ -426,7 +444,8 @@ class _PlanTile extends StatelessWidget {
       final core = cardio
           ? '${s.reps}분${s.level != null && cardioLevels[e.exerciseId] != null ? ' ${cardioLevels[e.exerciseId]!.format(s.level!, s: s.speed)}' : ''}'
           : (w > 0 ? '${w % 1 == 0 ? w.toInt() : w}kg×${s.reps}' : '${s.reps}회');
-      parts.add(plan.finished && !s.done ? '($core)' : core);
+      // 끝난 날: 안 한 세트는 괄호. 운동 중: 한 세트에 ✓.
+      parts.add(plan.finished ? (s.done ? core : '($core)') : (s.done ? '✓$core' : core));
     }
     final out = <String>[];
     var k = 0;
