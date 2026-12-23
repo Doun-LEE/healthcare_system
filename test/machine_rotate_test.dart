@@ -29,4 +29,10 @@ void main() {
     final pe = gen(pref: {'lat_pulldown': '뉴텍 랫풀다운'}).planExercise(exerciseById('lat_pulldown')!);
     expect(pe.machine, '뉴텍 랫풀다운');
   });
+
+  test('카프 레이즈: 전용 기구가 없으면 레그 프레스보다 V 스쿼트에서', () {
+    final ex = exerciseById('calf_raise')!;
+    expect(ex.pickEquipment({EquipmentType.legPress, EquipmentType.vSquat}), EquipmentType.vSquat);
+    expect(ex.pickEquipment({EquipmentType.legPress, EquipmentType.vSquat, EquipmentType.calfRaise}), EquipmentType.calfRaise);
+  });
 }

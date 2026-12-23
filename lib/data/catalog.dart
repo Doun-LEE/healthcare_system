@@ -1082,7 +1082,7 @@ const List<Exercise> builtinExercises = [
   ),
   Exercise(
     id: 'calf_raise', name: '카프 레이즈', group: MuscleGroup.legs,
-    emphasis: ['종아리'], equipment: [EquipmentType.calfRaise, EquipmentType.legPress, EquipmentType.horizontalLegPress, EquipmentType.hackSquat, EquipmentType.smithMachine, EquipmentType.bodyweight],
+    emphasis: ['종아리'], equipment: [EquipmentType.calfRaise, EquipmentType.vSquat, EquipmentType.legPress, EquipmentType.horizontalLegPress, EquipmentType.hackSquat, EquipmentType.smithMachine, EquipmentType.bodyweight],
     loadType: LoadType.machine, refLift: RefLift.squat, ratio: 0.9,
     repRange: [12, 20], priority: 1,
   ),
