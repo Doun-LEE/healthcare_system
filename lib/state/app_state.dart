@@ -847,14 +847,17 @@ class AppState extends ChangeNotifier {
 
   /// 워밍업 운동을 본 운동 무게(평소 작업 무게의 80% 이상)로 했으면 본세트로 옮긴다.
   /// 워밍업 무게로 학습되지 않고, 앞 운동 피로·진행 계산에도 바로 들어간다.
-  void _promoteWarmups() {
+  /// 운동 중에는 슈퍼세트로 묶인 워밍업은 그대로 둔다(하다가 순서·묶음이 풀리지 않게).
+  /// 그런 건 운동을 끝낼 때([only]) 옮긴다.
+  void _promoteWarmups({DayPlan? only}) {
     final u = currentUser;
     if (u == null) return;
-    for (final plan in myPlans) {
+    for (final plan in only != null ? [only] : myPlans) {
       if (plan.isFinished || plan.partnerName != null || dateOnly(plan.date).isAfter(dateOnly(today))) continue;
       for (var i = 0; i < plan.exercises.length; i++) {
         final pe = plan.exercises[i];
         if (!pe.warmup || stretchIds.contains(pe.exerciseId)) continue;
+        if (only == null && pe.superset != null) continue;
         final ex = exerciseById(pe.exerciseId);
         if (ex == null || ex.assisted || ex.loadType == LoadType.cardio || ex.loadType == LoadType.bodyweight) continue;
         final done = [for (final s in pe.sets) if (s.completed && s.effectiveWeight > 0) s.effectiveWeight];
@@ -968,7 +971,8 @@ class AppState extends ChangeNotifier {
     final learned = <String, double>{};
     for (final p in plans) {
       for (final e in p.exercises) {
-        if (!e.warmup) continue;
+        // 슈퍼세트 워밍업은 끝낼 때 본세트로 옮길지 정하니 그때 배운다.
+        if (!e.warmup || (e.superset != null && !p.isFinished)) continue;
         final done = [for (final s in e.sets) if (s.completed && s.effectiveWeight > 0) s.effectiveWeight];
         if (done.isNotEmpty) learned[e.exerciseId] = done.reduce(max);
       }
@@ -4025,6 +4029,7 @@ class AppState extends ChangeNotifier {
       plan.endedAt = null;
     }
     plan.rpe = rpe;
+    _promoteWarmups(only: plan);
     final progressed = <String>{};
     for (final pe0 in plan.exercises) {
       if (!pe0.anyCompleted || pe0.warmup || pe0.skipMine) continue;
