@@ -25,7 +25,8 @@ val hasReleaseKey = storeFilePath != null && storePass != null && keyAliasName !
 
 android {
     namespace = "com.doun.fit_routine"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications(휴식 타이머 알림)가 37 이상을 요구한다.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
