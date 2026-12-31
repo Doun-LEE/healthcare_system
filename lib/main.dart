@@ -14,6 +14,7 @@ import 'ui/app_theme.dart';
 import 'ui/home_shell.dart';
 import 'ui/login_screen.dart';
 import 'ui/onboarding_screen.dart';
+import 'ui/widgets/rest_timer.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -59,6 +60,9 @@ class FitRoutineApp extends StatelessWidget {
           final style = AppThemeStyle.parse(s.currentUser?.theme);
           return MaterialApp(
             scaffoldMessengerKey: AppState.messenger,
+            navigatorKey: RestTimer.navKey,
+            // 휴식 타이머 시트를 내려도 화면 아래에 작게 남는다.
+            builder: (c, child) => Stack(children: [child ?? const SizedBox.shrink(), const Positioned(left: 0, right: 0, bottom: 0, child: RestTimerBar())]),
             title: 'FitRoutine',
             debugShowCheckedModeBanner: false,
             theme: buildAppTheme(style, Brightness.light),
