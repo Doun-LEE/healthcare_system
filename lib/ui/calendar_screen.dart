@@ -449,12 +449,12 @@ class _DaySummary extends StatelessWidget {
                       TextButton(onPressed: onOpen, child: const Text('열기')),
                     ]),
                   ),
-                if (p == null && !isPast)
+                if (p == null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Wrap(spacing: 8, children: [
-                      OutlinedButton.icon(onPressed: onMake, icon: const Icon(Icons.add), label: const Text('이 날 루틴 만들기')),
-                      PartnerDayButton(date: date),
+                      OutlinedButton.icon(onPressed: onMake, icon: const Icon(Icons.add), label: Text(isPast ? '이 날 기록 입력하기' : '이 날 루틴 만들기')),
+                      if (!isPast) PartnerDayButton(date: date),
                       TextButton.icon(onPressed: () => copyPastRoutineDialog(context, date), icon: const Icon(Icons.history), label: const Text('지난 루틴 가져오기')),
                       TextButton.icon(onPressed: onImport, icon: const Icon(Icons.download_outlined), label: const Text('친구 루틴 불러오기')),
                     ]),

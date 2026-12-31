@@ -2370,14 +2370,17 @@ class AppState extends ChangeNotifier {
   /// 2) 아니면 하루 시작 시각(기본 새벽 4시) 전은 전날로 본다. 낮밤이 바뀐 사람은 내 정보에서 바꿀 수 있다.
   DateTime get today {
     final now = DateTime.now();
+    final base = dateOnly(now.subtract(Duration(hours: (currentUser?.dayStartHour ?? 4).clamp(0, 12))));
     DayPlan? active;
     for (final p in myPlans) {
       final s = p.startedAt;
       if (s == null || p.isFinished || now.difference(s).inHours >= 8) continue;
+      // 지난 날 기록을 나중에 입력하는 중인 날(이틀 이상 전)은 '오늘'이 아니다.
+      if (dateOnly(p.date).isBefore(base.subtract(const Duration(days: 1))) || dateOnly(p.date).isAfter(base)) continue;
       if (active == null || s.isAfter(active.startedAt!)) active = p;
     }
     if (active != null) return dateOnly(active.date);
-    return dateOnly(now.subtract(Duration(hours: (currentUser?.dayStartHour ?? 4).clamp(0, 12))));
+    return base;
   }
 
   DayPlan? get todayPlan => planOn(today);
@@ -4012,7 +4015,15 @@ class AppState extends ChangeNotifier {
   /// [rpe] 운동 후 체감 강도 1~10.
   Future<List<String>> finishDay(DayPlan plan, {int? rpe}) async {
     final msgs = <String>[];
-    final now = DateTime.now();
+    // 지난 날 기록을 나중에 입력: 그 날 운동한 것으로(오늘 근육을 쓴 걸로 치지 않게).
+    final pastEntry = dateOnly(plan.date).isBefore(today);
+    final now = pastEntry
+        ? dateOnly(plan.date).add(Duration(hours: currentUser?.workoutHour ?? 19, minutes: plan.estimatedMinutes))
+        : DateTime.now();
+    if (pastEntry) {
+      plan.startedAt = null;
+      plan.endedAt = null;
+    }
     plan.rpe = rpe;
     final progressed = <String>{};
     for (final pe0 in plan.exercises) {

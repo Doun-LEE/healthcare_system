@@ -35,7 +35,7 @@ class DayPage extends StatelessWidget {
     final text = Theme.of(context).textTheme;
 
     return Scaffold(
-      endDrawer: plan == null || plan.isRest || plan.exercises.isEmpty ? null : PlanOverviewDrawer(plan: plan, editable: !isPast),
+      endDrawer: plan == null || plan.isRest || plan.exercises.isEmpty ? null : PlanOverviewDrawer(plan: plan, editable: !isPast || !plan.isFinished),
       drawerEdgeDragWidth: 36,
       appBar: AppBar(
         // 아이콘이 많아 좁은 폰에서 날짜가 '11월 1…'로 잘리지 않게, 잘리는 대신 살짝 줄인다.
@@ -52,11 +52,11 @@ class DayPage extends StatelessWidget {
           PopupMenuButton<String>(
             onSelected: (v) => _menu(context, state, v, plan),
             itemBuilder: (_) => [
-              if (!isPast && (plan == null || !plan.isFinished)) const PopupMenuItem(value: 'copy', child: Text('지난 내 루틴 그대로 가져오기')),
-              if (!isPast) const PopupMenuItem(value: 'import', child: Text('친구 루틴 불러오기')),
+              if (plan == null || !plan.isFinished) const PopupMenuItem(value: 'copy', child: Text('지난 내 루틴 그대로 가져오기')),
+              if (plan == null || !plan.isFinished) const PopupMenuItem(value: 'import', child: Text('친구 루틴 불러오기')),
               if (!isPast) const PopupMenuItem(value: 'drink', child: Text('🍺 술 약속')),
-              if (!isPast && (plan == null || plan.isRest)) const PopupMenuItem(value: 'regen', child: Text('이 날 루틴 만들기')),
-              if (!isPast && plan != null && !plan.isFinished) const PopupMenuItem(value: 'regen', child: Text('루틴 다시 생성')),
+              if (plan == null || plan.isRest) const PopupMenuItem(value: 'regen', child: Text('이 날 루틴 만들기')),
+              if (plan != null && !plan.isRest && !plan.isFinished) const PopupMenuItem(value: 'regen', child: Text('루틴 다시 생성')),
               if (plan == null || !plan.isFinished)
                 PopupMenuItem(
                   value: 'rest',
@@ -78,22 +78,30 @@ class DayPage extends StatelessWidget {
                   Icon(Icons.event_busy, size: 64, color: cs.onSurfaceVariant),
                   const SizedBox(height: 8),
                   Text('계획 없음', style: text.titleLarge),
-                  if (!isPast)
+                  if (isPast)
                     Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: FilledButton.icon(
-                        onPressed: () => makeDayWithGym(context, d),
-                        icon: const Icon(Icons.add),
-                        label: const Text('이 날 루틴 만들기'),
-                      ),
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text('지난 날 운동도 루틴을 만들거나 가져와서\n세트를 체크하고 끝내면 기록돼요.', textAlign: TextAlign.center, style: text.bodySmall),
                     ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: FilledButton.icon(
+                      onPressed: () => makeDayWithGym(context, d),
+                      icon: const Icon(Icons.add),
+                      label: Text(isPast ? '이 날 기록 입력하기' : '이 날 루틴 만들기'),
+                    ),
+                  ),
+                  if (isPast) ...[
+                    TextButton.icon(onPressed: () => copyPastRoutineDialog(context, d), icon: const Icon(Icons.history), label: const Text('지난 루틴 가져오기')),
+                    TextButton.icon(onPressed: () => importRoutineDialog(context, d), icon: const Icon(Icons.download_outlined), label: const Text('친구 루틴 불러오기')),
+                  ],
                 ],
               ),
             )
           // 앞날이라도 헬스장이 정해졌으면 운동 목록을 바로 보여 준다(기록 체크는 그날부터).
           : (isFuture && !plan.isRest && !plan.isFinished && plan.exercises.isNotEmpty && !state.gymDecided(plan)) || (!isPast && state.needsGymPick(plan))
               ? PlanComposition(plan: plan, date: d, pickNow: !isFuture)
-              : DayPlanView(plan: plan, editable: !isPast, logging: !isFuture),
+              : DayPlanView(plan: plan, editable: !isPast || !plan.isFinished, logging: !isFuture),
     );
   }
 
