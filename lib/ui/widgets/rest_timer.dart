@@ -5,13 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/ding.dart';
+import '../../services/rest_notify.dart';
 import '../../state/app_state.dart';
 import 'app_sheet.dart';
 
 /// 세트 간 휴식 타이머(앱 전체에 하나). 시트를 내려도 계속 돌고, 화면 아래에 작은 막대로 남는다.
 /// 남은 시간을 '끝나는 시각' 기준으로 계산해서, 다른 앱(카톡·인스타)에 다녀와도 그동안 흐른 시간이 반영된다.
-class RestTimer extends ChangeNotifier {
-  RestTimer._();
+class RestTimer extends ChangeNotifier with WidgetsBindingObserver {
+  RestTimer._() {
+    WidgetsBinding.instance.addObserver(this);
+  }
   static final instance = RestTimer._();
 
   /// 시트를 다시 열 때 쓰는 앱 내비게이터.
@@ -44,7 +47,28 @@ class RestTimer extends ChangeNotifier {
 
   bool get done => running && remaining <= 0;
 
+  /// 앱을 나가면 알림창에 남은 시간(안드로이드), 돌아오면 치운다.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final e = endsAt;
+    if (state == AppLifecycleState.resumed) {
+      // 돌아오면 바로 남은 시간을 다시 그린다(백그라운드 동안 멈춘 타이머 보정).
+      RestNotify.clear();
+      if (e != null) notifyListeners();
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      if (e != null && !done && !_away) {
+        _away = true;
+        RestNotify.away(e);
+      }
+      return;
+    }
+    _away = false;
+  }
+
+  bool _away = false;
+
   void start(int seconds, {bool sound = true}) {
+    RestNotify.askPermission();
     this.sound = sound;
     total = seconds.clamp(1, 3600);
     endsAt = DateTime.now().add(Duration(seconds: seconds));
@@ -64,6 +88,7 @@ class RestTimer extends ChangeNotifier {
   }
 
   void stop() {
+    RestNotify.clear();
     _timer?.cancel();
     _timer = null;
     endsAt = null;

@@ -29,6 +29,8 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications(휴식 타이머 알림)에 필요.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -73,6 +75,7 @@ flutter {
 
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // 운동 기록 사진 글자 인식(기기 안, 오프라인) — 한국어 모델
     implementation("com.google.mlkit:text-recognition-korean:16.0.1")
 }
